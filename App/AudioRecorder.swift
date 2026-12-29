@@ -240,13 +240,24 @@ enum MicrophoneStart {
         }
 
         guard background else { return try attempt(.foreground) }
+        // Activity.request returns before iOS has presented the recording indicator.
+        try await Task.sleep(for: .milliseconds(300))
         do {
             try attempt(.background)
             return
         } catch is MicrophoneFailure {
-            // Give the route time to settle. If activation failed, the retry uses
-            // simpler Bluetooth options. In either case use recording-only input.
-            try await Task.sleep(for: .milliseconds(350))
+            // Avoid using the same playback route twice when iOS denied engine startup.
+            try Task.checkCancellation()
+            if active {
+                do {
+                    try session.preferInputOnly()
+                    report("inputOnly OK")
+                } catch {
+                    // The original, active route may still support a direct input queue.
+                    report("inputOnly \((error as NSError).code)")
+                }
+            }
+            try await Task.sleep(for: .milliseconds(450))
         }
 
         do {

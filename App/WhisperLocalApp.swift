@@ -10,6 +10,12 @@ struct WhisperLocalApp: App {
     var body: some Scene {
         WindowGroup {
             DictationView()
+                .onOpenURL { url in
+                    Task { await Dictation.shared.keyboardRequest(url) }
+                }
+                .task(id: phase) {
+                    if phase == .active { await Dictation.shared.prepareOnOpen() }
+                }
                 .onChange(of: phase) { _, value in
                     if value == .active { Dictation.shared.resume() }
                 }
@@ -65,8 +71,13 @@ struct DictationView: View {
                         } else {
                             ProgressView().controlSize(.large)
                         }
-                        Text("Die erste Vorbereitung kann einige Minuten dauern.")
-                            .font(.headline)
+                        Text(model.loadStart, style: .timer).monospacedDigit()
+                        Text(
+                            model.installed
+                                ? "Das Modell ist auf dem iPhone gespeichert."
+                                : "Die erste Vorbereitung kann einige Minuten dauern."
+                        )
+                        .font(.headline)
                         Text("Lass WhisperLocal geöffnet, bis „Bereit“ erscheint.")
                             .foregroundStyle(.secondary)
                     }
@@ -272,7 +283,7 @@ struct SetupView: View {
                     )
                     KeyboardSettingsButton()
                     Text(
-                        "Wechsle mit der Globustaste zu WhisperLocal. Tippe auf „Einfügen“ oder während der Aufnahme auf „Nach Stopp einfügen“. Bleibe dazu im selben Feld."
+                        "Wechsle mit der Globustaste zu WhisperLocal. Die Mikrofontaste öffnet die App und startet das Diktat. Kehre zum Textfeld zurück und tippe nach dem Stopp auf „Einfügen“. Für „Nach Stopp einfügen“ bleibst du im selben Feld und stoppst über die Dynamic Island oder die Geste."
                     )
                 }
             }

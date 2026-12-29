@@ -45,9 +45,13 @@ actor WhisperEngine: Transcribing {
         _ = try await pipeline()
     }
 
-    private func pipeline() async throws -> WhisperKitBox {
+    func warmLocalModel() async throws {
+        _ = try await pipeline(allowDownload: false)
+    }
+
+    private func pipeline(allowDownload: Bool = true) async throws -> WhisperKitBox {
         if let loadTask { return try await loadTask.value }
-        let task = Task { try await load() }
+        let task = Task { try await load(allowDownload: allowDownload) }
         loadTask = task
         do {
             return try await task.value
@@ -58,21 +62,32 @@ actor WhisperEngine: Transcribing {
         }
     }
 
-    private func load() async throws -> WhisperKitBox {
-        let modelFolderURL: URL
-        let expectedFolderName = "openai_whisper-\(modelName)"
-        let candidate = modelStore.whisperModelDirectory
-            .appendingPathComponent("models/argmaxinc/whisperkit-coreml/\(expectedFolderName)")
+    private func location(in root: URL) -> URL {
+        root.appending(path: "models/argmaxinc/whisperkit-coreml/openai_whisper-\(modelName)")
+    }
 
+    private func load(allowDownload: Bool) async throws -> WhisperKitBox {
+        let defaults = UserDefaults.standard
+        defaults.set("locating", forKey: "modelStage")
+        let root = modelStore.whisperModelDirectory
+        let candidate = location(in: root)
+        defaults.set(defaults.string(forKey: "modelPath") == candidate.path, forKey: "sameModelPath")
+        defaults.set(candidate.path, forKey: "modelPath")
+        let modelFolderURL: URL
         if ModelStore.complete(at: candidate) {
-            Log.info("WhisperEngine:reusing cached model at \(candidate.path)")
+            Log.info("WhisperEngine:reusing cached model")
             modelFolderURL = candidate
         } else {
+            guard allowDownload else {
+                defaults.set("missing", forKey: "modelStage")
+                throw CocoaError(.fileNoSuchFile)
+            }
             Log.info("WhisperEngine:downloading model \(modelName)")
+            defaults.set("download", forKey: "modelStage")
             let progressCallback = onDownloadProgress
             modelFolderURL = try await WhisperKit.download(
                 variant: modelName,
-                downloadBase: modelStore.whisperModelDirectory,
+                downloadBase: root,
                 from: "argmaxinc/whisperkit-coreml"
             ) { progress in
                 progressCallback?(progress.fractionCompleted)
@@ -80,14 +95,19 @@ actor WhisperEngine: Transcribing {
             Log.info("WhisperEngine:download complete at \(modelFolderURL.path)")
         }
 
+        let started = Date()
+        defaults.set("loading", forKey: "modelStage")
         onLoadStarted?()
         Log.info("WhisperEngine:loading WhisperKit pipeline")
         let config = WhisperKitConfig(
             model: modelName,
             modelFolder: modelFolderURL.path,
             // WhisperKit otherwise opens ~/Documents/huggingface on first use.
-            tokenizerFolder: modelStore.whisperModelDirectory,
-            computeOptions: ModelComputeOptions(melCompute: .cpuOnly),
+            tokenizerFolder: root,
+            // The quantized turbo encoder can spend minutes specializing for ANE.
+            // Keep the same CPU backend for launches, shortcuts and updates.
+            computeOptions: ModelComputeOptions(
+                melCompute: .cpuOnly, audioEncoderCompute: .cpuOnly, textDecoderCompute: .cpuOnly),
             verbose: false,
             logLevel: .none,
             load: true,
@@ -96,9 +116,12 @@ actor WhisperEngine: Transcribing {
         do {
             let box = WhisperKitBox(try await WhisperKit(config))
             Log.info("WhisperEngine:model ready")
+            defaults.set(Int(Date().timeIntervalSince(started) * 1000), forKey: "modelLoadMS")
+            defaults.set("ready", forKey: "modelStage")
             onReady?()
             return box
         } catch {
+            defaults.set("failed", forKey: "modelStage")
             Log.info("WhisperEngine:model load failed: \(error)")
             throw error
         }

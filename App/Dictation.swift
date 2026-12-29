@@ -39,7 +39,7 @@ final class Dictation {
     private var activityID: String?
     private var cancelStart = false
     private var automaticStop: ContinuousClock.Instant?
-    enum StopSource: String { case app, shortcut, island, automatic, interruption }
+    enum StopSource: String { case app, shortcut, keyboard, island, automatic, interruption }
     enum ShortcutAction: String { case start, stop, cancelStartup, wait }
 
     static func shortcutAction(phase: Phase, sinceAutomaticStop: Duration?) -> ShortcutAction {
@@ -75,6 +75,7 @@ final class Dictation {
     private var languageHint: String? { language.isEmpty ? nil : language }
 
     init() {
+        try? group.prepareKeyboard()
         // A Live Activity can survive termination of its owning process. Only end
         // activities already present at launch, never one created by a new shortcut.
         let abandoned = Activity<RecordingAttributes>.activities.map(\.id)
@@ -99,19 +100,51 @@ final class Dictation {
     }
 
     func resume() {
+        try? group.prepareKeyboard()
         if let deadline, deadline <= Date.now { clear() }
         if phase == .idle, group.read() == nil { group.clear() }
     }
 
-    func setup() async {
+    func keyboardRequest(_ url: URL) async {
+        guard let action = group.consume(url) else { return }
+        switch action {
+        case .stop(let take):
+            guard take == id, phase == .recording else { return }
+            await finish(source: .keyboard)
+        case .start:
+            // A cold URL launch can precede scene activation or overlap warmup.
+            for _ in 0..<180 {
+                if UIApplication.shared.applicationState == .active && phase != .loading { break }
+                try? await Task.sleep(for: .milliseconds(50))
+                if Task.isCancelled { return }
+            }
+            guard UIApplication.shared.applicationState == .active, phase == .idle else { return }
+            await start(fromKeyboard: true)
+        }
+    }
+
+    private(set) var loadStart = Date()
+
+    func prepareOnOpen() async {
+        guard installed, !ready, phase == .idle, UIApplication.shared.applicationState == .active else {
+            return
+        }
+        await setup(allowDownload: false)
+    }
+
+    func setup(allowDownload: Bool = true) async {
         guard phase == .idle else { return }
         phase = .loading
+        loadStart = .now
+        let previous = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+        defer { UIApplication.shared.isIdleTimerDisabled = previous }
         progress = nil
         defer {
             phase = .idle
             progress = nil
         }
-        status = "Whisper wird vorbereitet …"
+        status = installed ? "Whisper wird lokal geladen …" : "Whisper wird vorbereitet …"
         await engine.setProgressHandlers(
             onDownloadProgress: { [weak self] fraction in
                 Task { @MainActor in
@@ -123,12 +156,12 @@ final class Dictation {
             onLoadStarted: { [weak self] in
                 Task { @MainActor in
                     guard let self, self.phase == .loading else { return }
-                    self.status = "Whisper wird vorbereitet …"
+                    self.status = self.installed ? "Whisper wird lokal geladen …" : "Whisper wird vorbereitet …"
                     self.progress = nil
                 }
             })
         do {
-            try await engine.ensureLoaded()
+            if allowDownload { try await engine.ensureLoaded() } else { try await engine.warmLocalModel() }
             ready = true
             installed = true
             UserDefaults.standard.set(true, forKey: "prepared")
@@ -142,6 +175,7 @@ final class Dictation {
 
     func start(
         requested: Mode? = nil,
+        fromKeyboard: Bool = false,
         bringForward: (@MainActor () async throws -> Bool)? = nil
     ) async {
         let shortcut = bringForward != nil
@@ -154,9 +188,9 @@ final class Dictation {
             status = "Bitte gib das Mikrofon zuerst in WhisperLocal frei."
             return
         }
-        if !ready && !shortcut {
+        if !ready && !shortcut && !fromKeyboard {
             await setup()
-            guard ready, phase == .idle else { return }
+            guard ready, phase == .idle, UIApplication.shared.applicationState == .active else { return }
         }
         phase = .starting
         cancelStart = false
@@ -384,8 +418,9 @@ final class Dictation {
         }
         let stopped = ContinuousClock.now
         var durations: [String: Int] = ["preview": firstPreviewMS]
+        UserDefaults.standard.set(previewSource, forKey: "lastPreviewSource")
+        UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
         defer {
-            UserDefaults.standard.set(previewSource, forKey: "lastPreviewSource")
             UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
         }
         do {
@@ -393,9 +428,11 @@ final class Dictation {
             // Whisper preview. Still serialize final inference with the preview.
             await Self.announceStop(before: pending) { await updateActivity(.transcribing) }
             durations["wait"] = Self.elapsedMS(since: stopped)
+            UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
             let decodeStart = ContinuousClock.now
             let result = try await engine.transcribe(samples: samples, language: languageHint)
             durations["whisper"] = Self.elapsedMS(since: decodeStart)
+            UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
             raw = HallucinationFilter.strip(result)
             guard !raw.isEmpty else {
                 await endActivity(.failed)

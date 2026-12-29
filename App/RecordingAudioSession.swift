@@ -7,7 +7,14 @@
     @MainActor struct RecordingAudioSession {
         let activate: @MainActor (Profile) throws -> Void
         let deactivate: @MainActor () -> Void
-        static let system = RecordingAudioSession(activate: configure, deactivate: release)
+        var preferInputOnly: @MainActor () throws -> Void = {}
+        static let system = RecordingAudioSession(
+            activate: configure, deactivate: release,
+            preferInputOnly: {
+                // Keep the active session. Ask only for input on the queue retry.
+                try AVAudioSession.sharedInstance().setCategory(
+                    .record, mode: .measurement, options: [.allowBluetoothHFP])
+            })
 
         enum Profile: String {
             case foreground, background, retry
@@ -15,7 +22,7 @@
             var options: AVAudioSession.CategoryOptions {
                 switch self {
                 case .foreground: [.allowBluetoothHFP, .bluetoothHighQualityRecording]
-                case .background: [.mixWithOthers, .allowBluetoothHFP, .bluetoothHighQualityRecording]
+                case .background: [.mixWithOthers, .allowBluetoothHFP]
                 case .retry: [.mixWithOthers, .allowBluetoothHFP]
                 }
             }

@@ -120,6 +120,9 @@ private struct KeyboardPanel: View {
     let state: KeyboardState
     let action: (Key) -> Void
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.openURL) private var openURL
+    @State private var request: UUID?
+    @State private var blocked = false
     @State private var shift = false
     @State private var numeric = false
     @State private var symbols = false
@@ -133,8 +136,41 @@ private struct KeyboardPanel: View {
     var body: some View {
         VStack(spacing: 7) {
             HStack(spacing: 8) {
-                Image(systemName: "waveform").foregroundStyle(.teal).font(.title3)
-                if let item = state.item {
+                if state.item?.phase != .decoding {
+                    let recording = state.item?.phase == .recording
+                    Button {
+                        blocked = false
+                        request = UUID()
+                        let command =
+                            (recording ? state.item?.id : nil).map(AppGroupCoordinator.Command.stop) ?? .start
+                        guard let url = AppGroupCoordinator().keyboardURL(for: command) else {
+                            blocked = true
+                            return
+                        }
+                        openURL(url) { accepted in
+                            blocked = !accepted
+                        }
+                    } label: {
+                        Label(
+                            recording ? "Stopp" : "Diktieren", systemImage: recording ? "stop.fill" : "mic.fill"
+                        )
+                        .font(.subheadline.bold()).lineLimit(1)
+                        .labelStyle(.iconOnly)
+                        .frame(width: 44, height: 40)
+                        .foregroundStyle(.white)
+                        .background(
+                            recording ? Color.red : Color(red: 0.02, green: 0.42, blue: 0.41), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .task(id: request) {
+                        guard request != nil else { return }
+                        try? await Task.sleep(for: .seconds(3))
+                        if !Task.isCancelled { blocked = true }
+                    }
+                }
+                if blocked {
+                    Text("Öffne WhisperLocal und versuche es erneut.").font(.footnote).lineLimit(2)
+                } else if let item = state.item {
                     Text(
                         item.text.isEmpty
                             ? (item.phase == .recording ? "Ich höre zu …" : "Verarbeite …") : item.text
@@ -151,10 +187,18 @@ private struct KeyboardPanel: View {
                         .tint(Color(red: 0.02, green: 0.42, blue: 0.41))
                     }
                 } else {
-                    Text("Diktat per Kurzbefehl oder in WhisperLocal starten")
+                    Text(request == nil ? "Diktat in WhisperLocal starten" : "Start angefordert …")
                         .font(.footnote).lineLimit(2).foregroundStyle(.secondary)
                 }
             }.frame(height: 44).padding(.horizontal, 6)
+                .onDisappear {
+                    request = nil
+                    blocked = false
+                }
+                .onChange(of: state.item?.phase) {
+                    request = nil
+                    blocked = false
+                }
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 HStack(spacing: 4) {
                     if index == 2 {

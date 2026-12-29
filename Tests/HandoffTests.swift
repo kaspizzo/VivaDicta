@@ -10,6 +10,70 @@ final class HandoffTests: XCTestCase {
         RecordingAudioSession(activate: { _ in }, deactivate: {})
     }
 
+    func testModelStoreKeepsWeightsAndTokenizerAcrossContainerChanges() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let old = root.appending(path: "old/whisper")
+        let updated = root.appending(path: "updated/whisper")
+        let shared = root.appending(path: "group/Models/whisper")
+        let files = ["models/encoder.mlmodelc/model.mil", "models/openai/tokenizer.json"]
+        for file in files {
+            let item = old.appending(path: file)
+            try fm.createDirectory(at: item.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(file.utf8).write(to: item)
+        }
+        let initial = ModelStore.resolve(legacy: old, shared: shared)
+        XCTAssertEqual(initial.path, shared.path)
+        XCTAssertFalse(fm.fileExists(atPath: old.path))
+        let identifier = try fm.attributesOfItem(atPath: initial.path)[.systemFileNumber] as? NSNumber
+        let second = ModelStore.resolve(legacy: updated, shared: shared)
+        XCTAssertEqual(initial.path, second.path)
+        XCTAssertNotNil(identifier)
+        XCTAssertEqual(try fm.attributesOfItem(atPath: second.path)[.systemFileNumber] as? NSNumber, identifier)
+        for file in files {
+            XCTAssertEqual(try Data(contentsOf: second.appending(path: file)), Data(file.utf8))
+        }
+        XCTAssertFalse(fm.fileExists(atPath: updated.path))
+    }
+
+    func testModelStoreFallsBackWithoutReplacingLegacyFiles() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let old = root.appending(path: "legacy")
+        try fm.createDirectory(at: old, withIntermediateDirectories: true)
+        let file = old.appending(path: "model")
+        try Data([1]).write(to: file)
+        XCTAssertEqual(ModelStore.resolve(legacy: old, shared: nil).path, old.path)
+        XCTAssertEqual(
+            ModelStore.resolve(legacy: old, shared: file.appending(path: "sub/folder")).path, old.path)
+        XCTAssertEqual(try Data(contentsOf: file), Data([1]))
+    }
+
+    @MainActor
+    func testKeyboardRequiresFreshSingleUseCommand() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let writer = AppGroupCoordinator(directory: root)
+        let reader = AppGroupCoordinator(directory: root)
+        XCTAssertNil(reader.keyboardURL(for: .start))
+        try writer.prepareKeyboard()
+        let now = Date()
+        let start = try XCTUnwrap(reader.keyboardURL(for: .start, now: now))
+        let id = UUID()
+        let changed = try XCTUnwrap(
+            URL(string: start.absoluteString.replacingOccurrences(of: "/start/", with: "/\(id)/")))
+        XCTAssertNil(writer.consume(changed, now: now))
+        XCTAssertNil(writer.consume(start, now: now.addingTimeInterval(11)))
+        XCTAssertNil(writer.consume(start, now: now.addingTimeInterval(-2)))
+        XCTAssertEqual(writer.consume(start, now: now), .start)
+        XCTAssertNil(writer.consume(start, now: now))
+        let stop = try XCTUnwrap(reader.keyboardURL(for: .stop(id), now: now))
+        XCTAssertEqual(writer.consume(stop, now: now), .stop(id))
+        XCTAssertNil(writer.consume(stop, now: now))
+    }
+
     func testBothGesturesAndLegacyActionSupportForegroundRecovery() {
         for modes in [
             CorrectDictation.supportedModes, SummarizeDictation.supportedModes,
@@ -56,12 +120,14 @@ final class HandoffTests: XCTestCase {
     @MainActor
     func testEngineFailureReusesSessionWhenReactivationWouldBeDenied() async throws {
         var activations = 0
+        var reconfigurations = 0
         var diagnostics: [String] = []
         let session = RecordingAudioSession(
             activate: { _ in
                 activations += 1
                 if activations > 1 { throw NSError(domain: NSOSStatusErrorDomain, code: 561_015_905) }
-            }, deactivate: { XCTFail("Do not drop the active session between engine attempts") })
+            }, deactivate: { XCTFail("Do not drop the active session between engine attempts") },
+            preferInputOnly: { reconfigurations += 1 })
         try await MicrophoneStart.run(
             background: true, session: session,
             start: { profile in
@@ -72,7 +138,8 @@ final class HandoffTests: XCTestCase {
             return false
         }
         XCTAssertEqual(activations, 1)
-        XCTAssertEqual(diagnostics, ["background Aufnahmestart 2003329396", "queueReuse OK"])
+        XCTAssertEqual(reconfigurations, 1)
+        XCTAssertEqual(diagnostics, ["background Aufnahmestart 2003329396", "inputOnly OK", "queueReuse OK"])
     }
 
     @MainActor
