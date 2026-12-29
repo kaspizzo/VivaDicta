@@ -13,6 +13,7 @@ struct Handoff: Codable, Equatable {
 }
 
 struct AppGroupCoordinator {
+    static let setupURL = URL(string: "whisperlocal-kaspizzo://prepare")
     let file: URL?
 
     static var container: URL? {

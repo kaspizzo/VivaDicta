@@ -121,8 +121,7 @@ private struct KeyboardPanel: View {
     let action: (Key) -> Void
     @Environment(\.colorScheme) private var scheme
     @Environment(\.openURL) private var openURL
-    @State private var request: UUID?
-    @State private var blocked = false
+    @State private var launchError: String?
     @State private var shift = false
     @State private var numeric = false
     @State private var symbols = false
@@ -133,72 +132,87 @@ private struct KeyboardPanel: View {
         numeric ? (symbols ? extra : digits) : GermanLayout.iPhoneRows
     }
 
+    private let accent = Color(red: 0.02, green: 0.42, blue: 0.41)
+
+    private func requestDictation(stop: UUID?) {
+        launchError = nil
+        let channel = AppGroupCoordinator()
+        let action = stop.map(AppGroupCoordinator.Command.stop) ?? .start
+        // On the first use after an update, the app may not have run yet.
+        // An unauthenticated link can only present a confirmation in the app.
+        guard let url = channel.keyboardURL(for: action) ?? (stop == nil ? AppGroupCoordinator.setupURL : nil)
+        else {
+            launchError = "Zum Stoppen die Dynamic Island gedrückt halten."
+            return
+        }
+        openURL(url) { accepted in
+            if !accepted {
+                launchError =
+                    stop == nil
+                    ? "iOS blockiert den App-Start. Nutze den Rückseitentipp."
+                    : "Über die Dynamic Island stoppen."
+            }
+        }
+    }
+
+    private func microphone(stop: UUID?, full: Bool) -> some View {
+        let recording = stop != nil
+        return Button {
+            requestDictation(stop: stop)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: recording ? "stop.fill" : "mic.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                if full { Text("Diktieren").font(.subheadline.weight(.semibold)) }
+            }
+            .foregroundStyle(.white)
+            .frame(width: full ? 174 : 44, height: 36)
+            .background(recording ? Color(red: 0.76, green: 0.16, blue: 0.17) : accent, in: Capsule())
+            .frame(height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(recording ? "Stopp" : "Diktieren")
+        .accessibilityHint("Öffnet WhisperLocal")
+    }
+
+    @ViewBuilder private var toolbar: some View {
+        if let launchError {
+            Button {
+                self.launchError = nil
+            } label: {
+                HStack {
+                    Text(launchError).lineLimit(2).font(.footnote.weight(.medium))
+                    Image(systemName: "xmark.circle.fill")
+                }.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+        } else if let item = state.item {
+            if item.phase == .decoding {
+                ProgressView().tint(accent).frame(width: 44)
+            } else {
+                microphone(stop: item.phase == .recording ? item.id : nil, full: false)
+            }
+            Text(item.text.isEmpty ? (item.phase == .recording ? "Ich höre zu …" : "Verarbeite …") : item.text)
+                .lineLimit(2).truncationMode(.head).font(.footnote).privacySensitive()
+            Spacer(minLength: 0)
+            if item.phase != .failed {
+                Button(
+                    item.phase == .result
+                        ? "Einfügen" : state.pending == nil ? "Nach Stopp einfügen" : "Abbrechen"
+                ) { action(.apply) }
+                .buttonStyle(.borderedProminent).font(.footnote.bold()).lineLimit(1)
+                .minimumScaleFactor(0.75).layoutPriority(1).tint(accent)
+            }
+        } else {
+            microphone(stop: nil, full: true)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 7) {
-            HStack(spacing: 8) {
-                if state.item?.phase != .decoding {
-                    let recording = state.item?.phase == .recording
-                    Button {
-                        blocked = false
-                        request = UUID()
-                        let command =
-                            (recording ? state.item?.id : nil).map(AppGroupCoordinator.Command.stop) ?? .start
-                        guard let url = AppGroupCoordinator().keyboardURL(for: command) else {
-                            blocked = true
-                            return
-                        }
-                        openURL(url) { accepted in
-                            blocked = !accepted
-                        }
-                    } label: {
-                        Label(
-                            recording ? "Stopp" : "Diktieren", systemImage: recording ? "stop.fill" : "mic.fill"
-                        )
-                        .font(.subheadline.bold()).lineLimit(1)
-                        .labelStyle(.iconOnly)
-                        .frame(width: 44, height: 40)
-                        .foregroundStyle(.white)
-                        .background(
-                            recording ? Color.red : Color(red: 0.02, green: 0.42, blue: 0.41), in: Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .task(id: request) {
-                        guard request != nil else { return }
-                        try? await Task.sleep(for: .seconds(3))
-                        if !Task.isCancelled { blocked = true }
-                    }
-                }
-                if blocked {
-                    Text("Öffne WhisperLocal und versuche es erneut.").font(.footnote).lineLimit(2)
-                } else if let item = state.item {
-                    Text(
-                        item.text.isEmpty
-                            ? (item.phase == .recording ? "Ich höre zu …" : "Verarbeite …") : item.text
-                    )
-                    .lineLimit(2).truncationMode(.head).font(.footnote).privacySensitive()
-                    Spacer(minLength: 0)
-                    if item.phase != .failed {
-                        Button(
-                            item.phase == .result
-                                ? "Einfügen" : state.pending == nil ? "Nach Stopp einfügen" : "Abbrechen"
-                        ) { action(.apply) }
-                        .buttonStyle(.borderedProminent).font(.footnote.bold()).lineLimit(1)
-                        .minimumScaleFactor(0.75).layoutPriority(1)
-                        .tint(Color(red: 0.02, green: 0.42, blue: 0.41))
-                    }
-                } else {
-                    Text(request == nil ? "Diktat in WhisperLocal starten" : "Start angefordert …")
-                        .font(.footnote).lineLimit(2).foregroundStyle(.secondary)
-                }
-            }.frame(height: 44).padding(.horizontal, 6)
-                .onDisappear {
-                    request = nil
-                    blocked = false
-                }
-                .onChange(of: state.item?.phase) {
-                    request = nil
-                    blocked = false
-                }
+            HStack(spacing: 8) { toolbar }
+                .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44).padding(.horizontal, 6)
+                .onDisappear { launchError = nil }
+                .onChange(of: state.item?.phase) { launchError = nil }
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 HStack(spacing: 4) {
                     if index == 2 {

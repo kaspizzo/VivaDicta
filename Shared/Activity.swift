@@ -4,11 +4,16 @@ import Foundation
 
 struct RecordingAttributes: ActivityAttributes, Sendable {
     static let maximumDuration: TimeInterval = 300
+    static func copyURL(token: String) -> URL? {
+        guard UUID(uuidString: token) != nil else { return nil }
+        return URL(string: "whisperlocal-kaspizzo://copy/\(token)")
+    }
+
     let token: String
     let mode: String
 
     enum Stage: String, Codable, Hashable, Sendable {
-        case starting, recording, transcribing, correcting, summarizing, copied, ready, failed
+        case starting, recording, transcribing, correcting, summarizing, copied, ready, expired, failed
 
         var title: String {
             switch self {
@@ -18,7 +23,8 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
             case .correcting: "Korrigiere …"
             case .summarizing: "Fasse zusammen …"
             case .copied: "Kopiert · 60 Sek."
-            case .ready: "Zum Kopieren öffnen"
+            case .ready: "Zum Kopieren tippen"
+            case .expired: "Diktat abgelaufen"
             case .failed: "Kein Diktat · App öffnen"
             }
         }
@@ -29,7 +35,20 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
         let preview: String
         let start: Date
 
+        /// One or two recent words beside the camera. Never display a stale transcript.
+        var compactPreview: String {
+            guard stage == .recording else { return "" }
+            let words = preview.split(whereSeparator: { $0.isWhitespace })
+            guard let last = words.last else { return "" }
+            if words.count >= 2 {
+                let pair = words.suffix(2).joined(separator: " ")
+                if pair.count <= 11 && !pair.hasPrefix("…") { return pair }
+            }
+            return String(last)
+        }
+
         func displayStage(stale: Bool) -> Stage {
+            if stale && stage == .ready { return .expired }
             if stale && (stage == .starting || stage == .recording) { return .failed }
             return stage
         }

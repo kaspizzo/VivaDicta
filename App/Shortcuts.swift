@@ -30,7 +30,7 @@ extension AudioRecordingIntent {
             // Finish independently of cancellation of the originating shortcut.
             let stop = Task { @MainActor in await controller.finish(source: .shortcut) }
             await stop.value
-            if controller.text.isEmpty || !controller.copied {
+            if controller.text.isEmpty {
                 throw DictationError(message: controller.status)
             }
         case .cancelStartup, .wait: break

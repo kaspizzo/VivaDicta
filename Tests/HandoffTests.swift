@@ -279,6 +279,55 @@ final class HandoffTests: XCTestCase {
         XCTAssertEqual(State(.recording).displayStage(stale: true), .failed)
         XCTAssertEqual(State(.starting).displayStage(stale: true), .failed)
         XCTAssertEqual(State(.copied).displayStage(stale: true), .copied)
+        XCTAssertEqual(State(.ready).displayStage(stale: true), .expired)
+    }
+
+    func testCompactPreviewUsesNewestWordsAndClearsAfterStop() {
+        typealias State = RecordingAttributes.ContentState
+        XCTAssertEqual(State(.recording, preview: "heute um zehn Uhr.  ").compactPreview, "zehn Uhr.")
+        XCTAssertEqual(State(.recording, preview: "Treffpunkt Hauptbahnhof").compactPreview, "Hauptbahnhof")
+        XCTAssertEqual(State(.recording, preview: "Hallo").compactPreview, "Hallo")
+        XCTAssertTrue(State(.recording, preview: "  \n").compactPreview.isEmpty)
+        XCTAssertTrue(State(.ready, preview: "Hallo").compactPreview.isEmpty)
+        XCTAssertTrue(State(.transcribing, preview: "Hallo").compactPreview.isEmpty)
+    }
+
+    @MainActor
+    func testClipboardAllowsDeferredChangeAndRejectsUnconfirmedWrite() async {
+        var reads = 0
+        let accepted = await DictationClipboard.confirmWrite(previous: 3) {
+            reads += 1
+            return reads == 2 ? 4 : 3
+        }
+        XCTAssertTrue(accepted)
+        XCTAssertEqual(reads, 2)
+        let unconfirmed = await DictationClipboard.confirmWrite(previous: 3) { 3 }
+        XCTAssertFalse(unconfirmed)
+    }
+
+    @MainActor
+    func testCopyLinkIsBoundToOneTakeAndCannotStartRecording() throws {
+        let root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let channel = AppGroupCoordinator(directory: root)
+        try channel.prepareKeyboard()
+        let id = UUID().uuidString
+        let url = try XCTUnwrap(RecordingAttributes.copyURL(token: id))
+        XCTAssertNotEqual(url, RecordingAttributes.copyURL(token: UUID().uuidString))
+        XCTAssertNil(RecordingAttributes.copyURL(token: "start"))
+        XCTAssertNil(channel.consume(url))
+        let now = Date()
+        let deadline = now.addingTimeInterval(60)
+        let token = try XCTUnwrap(UUID(uuidString: id))
+        let result = Handoff(id: token, phase: .result, text: "Test", expires: deadline)
+        try channel.publish(result)
+        XCTAssertEqual(Dictation.recoverResult(for: url, from: channel, now: now), result)
+        XCTAssertNil(Dictation.recoverResult(for: url, from: channel, now: deadline))
+        let other = try XCTUnwrap(RecordingAttributes.copyURL(token: UUID().uuidString))
+        XCTAssertNil(Dictation.recoverResult(for: other, from: channel, now: now))
+        try channel.publish(Handoff(id: token, phase: .recording, text: "Test", expires: deadline))
+        XCTAssertNil(Dictation.recoverResult(for: url, from: channel, now: now))
+        XCTAssertNil(channel.consume(try XCTUnwrap(AppGroupCoordinator.setupURL)))
     }
 
     func testActivityPreviewIsBoundedAndRemovedWhenRecordingEnds() throws {
@@ -300,13 +349,15 @@ final class HandoffTests: XCTestCase {
     }
 
     @MainActor
-    func testClipboardRejectsSilenceAndReplacesOnlyWithResult() throws {
+    func testClipboardRejectsSilenceAndReplacesOnlyWithResult() async throws {
         let board = UIPasteboard.withUniqueName()
         defer { UIPasteboard.remove(withName: board.name) }
         board.string = "Alt"
-        XCTAssertFalse(DictationClipboard.copy(" \n ", to: board))
+        let silent = await DictationClipboard.copy(" \n ", to: board)
+        XCTAssertFalse(silent)
         XCTAssertEqual(board.string, "Alt")
-        XCTAssertTrue(DictationClipboard.copy("Hallo du!", to: board))
+        let copied = await DictationClipboard.copy("Hallo du!", to: board)
+        XCTAssertTrue(copied)
         XCTAssertEqual(board.string, "Hallo du!")
     }
 

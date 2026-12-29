@@ -24,6 +24,7 @@ struct WhisperLocalActivity: Widget {
                     RecordingButtons(token: context.attributes.token).labelStyle(.iconOnly)
                 }
             }.padding()
+                .widgetURL(stage == .ready ? RecordingAttributes.copyURL(token: context.attributes.token) : nil)
         } dynamicIsland: { context in
             let stage = context.state.displayStage(stale: context.isStale)
             return DynamicIsland {
@@ -47,23 +48,44 @@ struct WhisperLocalActivity: Widget {
                                 .frame(maxWidth: .infinity, alignment: .leading).privacySensitive()
                             RecordingButtons(token: context.attributes.token)
                                 .labelStyle(.titleAndIcon).padding(.horizontal, 10)
+                        } else if stage == .ready,
+                            let url = RecordingAttributes.copyURL(token: context.attributes.token)
+                        {
+                            Link(destination: url) {
+                                Label("Text kopieren", systemImage: "doc.on.doc")
+                                    .font(.subheadline.bold()).padding(.horizontal, 16).padding(.vertical, 8)
+                                    .background(.teal.opacity(0.25), in: Capsule())
+                            }
                         } else {
                             Text(stage.title).font(.subheadline).multilineTextAlignment(.center)
                         }
                     }.padding(.horizontal, 6).padding(.bottom, 4)
                 }
             } compactLeading: {
-                StageIcon(stage: stage).font(.system(size: 14, weight: .semibold))
+                if stage == .recording && !context.state.compactPreview.isEmpty {
+                    RecordingTimer(start: context.state.start).foregroundStyle(.orange)
+                } else {
+                    StageIcon(stage: stage).font(.system(size: 14, weight: .semibold))
+                }
             } compactTrailing: {
                 if stage == .recording {
-                    RecordingTimer(start: context.state.start)
+                    if context.state.compactPreview.isEmpty {
+                        RecordingTimer(start: context.state.start)
+                    } else {
+                        Text(context.state.compactPreview)
+                            .font(.system(size: 13, weight: .medium))
+                            .lineLimit(1).minimumScaleFactor(0.85).truncationMode(.head)
+                            .frame(maxWidth: 76)
+                            .privacySensitive()
+                    }
                 } else {
-                    Text(stage.shortLabel).font(.system(size: 11, weight: .medium))
+                    Text(stage.shortLabel).font(.system(size: 12, weight: .medium))
                         .lineLimit(1).minimumScaleFactor(0.8)
                 }
             } minimal: {
                 StageIcon(stage: stage).font(.system(size: 13, weight: .semibold))
             }
+            .widgetURL(stage == .ready ? RecordingAttributes.copyURL(token: context.attributes.token) : nil)
             .contentMargins(.leading, 11, for: .compactLeading)
             .contentMargins(.trailing, 12, for: .compactTrailing)
             .contentMargins([.horizontal, .bottom], 18, for: .expanded)
@@ -91,7 +113,8 @@ extension RecordingAttributes.Stage {
         case .starting: "Start"
         case .transcribing, .correcting, .summarizing: "Text"
         case .copied: "Kopiert"
-        case .ready: "Öffnen"
+        case .ready: "Kopieren"
+        case .expired: "Ende"
         case .failed: "Fehler"
         }
     }
@@ -106,6 +129,7 @@ private struct StageIcon: View {
             Image(systemName: "ellipsis").foregroundStyle(.teal)
         case .copied: Image(systemName: "checkmark").foregroundStyle(.green)
         case .ready: Image(systemName: "doc.on.doc").foregroundStyle(.teal)
+        case .expired: Image(systemName: "clock")
         case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
         }
     }

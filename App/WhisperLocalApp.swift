@@ -6,12 +6,25 @@ import UIKit
 @main
 struct WhisperLocalApp: App {
     @Environment(\.scenePhase) private var phase
+    @State private var confirmKeyboardStart = false
 
     var body: some Scene {
         WindowGroup {
             DictationView()
                 .onOpenURL { url in
-                    Task { await Dictation.shared.keyboardRequest(url) }
+                    if url == AppGroupCoordinator.setupURL {
+                        confirmKeyboardStart = true
+                    } else {
+                        Task { await Dictation.shared.openRequest(url) }
+                    }
+                }
+                .alert("Diktat starten?", isPresented: $confirmKeyboardStart) {
+                    Button("Abbrechen", role: .cancel) {}
+                    Button("Diktieren") { Task { await Dictation.shared.startFromKeyboard() } }
+                } message: {
+                    Text(
+                        "WhisperLocal hat die Tastatur eingerichtet. Die Aufnahme beginnt erst nach deiner Bestätigung."
+                    )
                 }
                 .task(id: phase) {
                     if phase == .active { await Dictation.shared.prepareOnOpen() }
@@ -98,9 +111,11 @@ struct DictationView: View {
                             .secondary)
                     } else if model.phase == .idle {
                         HStack {
-                            if model.raw != model.text { Button("Original") { model.useOriginal() } }
+                            if model.raw != model.text {
+                                Button("Original") { Task { await model.useOriginal() } }
+                            }
                             Button(model.copied ? "Erneut kopieren" : "Kopieren", systemImage: "doc.on.doc") {
-                                model.copyResult()
+                                Task { await model.copyResult() }
                             }
                             Button("Löschen", systemImage: "trash", role: .destructive) { model.clear() }
                                 .labelStyle(.iconOnly)
@@ -261,10 +276,10 @@ struct SetupView: View {
                         "Entsperre das iPhone und lass Live-Aktivitäten zu. Öffne ein Textfeld und tippe hinten. Falls beide Mikrofonstarts im Hintergrund scheitern, kann sich WhisperLocal öffnen. Sprich, sobald der Timer läuft. Du kannst dann zurück zur Ziel-App wechseln."
                     )
                     Text(
-                        "Tippe erneut oder pausiere sechs Sekunden. Halte die Dynamic Island für Vorschau, Stopp und Verwerfen gedrückt. Ohne Sprache endet die Aufnahme nach 20 Sekunden, spätestens nach fünf Minuten."
+                        "Tippe erneut oder pausiere sechs Sekunden. In der Dynamic Island siehst du die letzten Wörter. Halte sie für eine längere Vorschau, Stopp und Verwerfen gedrückt. Ohne Sprache endet die Aufnahme nach 20 Sekunden, spätestens nach fünf Minuten."
                     )
                     Text(
-                        "Nach „Kopiert“ hast du 60 Sekunden. Tippe im Textfeld auf „Einsetzen“. Falls iOS das Kopieren im Hintergrund blockiert, öffne WhisperLocal und tippe auf „Kopieren“."
+                        "Nach „Kopiert“ hast du 60 Sekunden. Tippe im Textfeld auf „Einsetzen“. Steht oben „Kopieren“, tippe auf die Dynamic Island. WhisperLocal öffnet sich und kopiert das Ergebnis. Kehre zum Textfeld zurück."
                     )
                     Text(
                         "Apple Intelligence bearbeitet den Text lokal. Ist das Modell nicht verfügbar, bleibt das Original erhalten."
@@ -283,7 +298,7 @@ struct SetupView: View {
                     )
                     KeyboardSettingsButton()
                     Text(
-                        "Wechsle mit der Globustaste zu WhisperLocal. Die Mikrofontaste öffnet die App und startet das Diktat. Kehre zum Textfeld zurück und tippe nach dem Stopp auf „Einfügen“. Für „Nach Stopp einfügen“ bleibst du im selben Feld und stoppst über die Dynamic Island oder die Geste."
+                        "Wechsle mit der Globustaste zu WhisperLocal. „Diktieren“ öffnet die App und startet das Diktat. Beim ersten Mal kann eine Bestätigung erforderlich sein. Kehre zum Textfeld zurück und tippe nach dem Stopp auf „Einfügen“. Für „Nach Stopp einfügen“ bleibst du im selben Feld und stoppst über die Dynamic Island oder die Geste."
                     )
                 }
             }

@@ -37,6 +37,7 @@ final class Dictation {
     private let engine = WhisperEngine(modelStore: ModelStore())
     private let group = AppGroupCoordinator()
     private var activityID: String?
+    private var copyActivityID: String?
     private var cancelStart = false
     private var automaticStop: ContinuousClock.Instant?
     enum StopSource: String { case app, shortcut, keyboard, island, automatic, interruption }
@@ -89,6 +90,7 @@ final class Dictation {
     }
 
     func clear() {
+        dismissCopyActivity()
         expiry?.cancel()
         deadline = nil
         group.clear()
@@ -105,22 +107,58 @@ final class Dictation {
         if phase == .idle, group.read() == nil { group.clear() }
     }
 
-    func keyboardRequest(_ url: URL) async {
+    func openRequest(_ url: URL) async {
+        if url.host == "copy" {
+            let take = id
+            for _ in 0..<40 {
+                if UIApplication.shared.applicationState == .active { break }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            guard take == id, UIApplication.shared.applicationState == .active else { return }
+            if copyActivityID != nil, url == RecordingAttributes.copyURL(token: id.uuidString) {
+                await copyResult()
+            } else if phase == .idle || phase == .loading, text.isEmpty,
+                let saved = Self.recoverResult(for: url, from: group)
+            {
+                // iOS may have evicted the app between transcription and a tap.
+                // Recover only the matching result, without extending its lifetime.
+                id = saved.id
+                text = saved.text
+                raw = saved.text
+                expireSoon(until: saved.expires)
+                let confirmed = await DictationClipboard.copy(saved.text)
+                guard id == saved.id, deadline == saved.expires else { return }
+                copied = confirmed
+                status = confirmed ? "Kopiert · 60 Sekunden" : "Kopie nicht bestätigt"
+            }
+            return
+        }
         guard let action = group.consume(url) else { return }
         switch action {
         case .stop(let take):
             guard take == id, phase == .recording else { return }
             await finish(source: .keyboard)
         case .start:
-            // A cold URL launch can precede scene activation or overlap warmup.
-            for _ in 0..<180 {
-                if UIApplication.shared.applicationState == .active && phase != .loading { break }
-                try? await Task.sleep(for: .milliseconds(50))
-                if Task.isCancelled { return }
-            }
-            guard UIApplication.shared.applicationState == .active, phase == .idle else { return }
-            await start(fromKeyboard: true)
+            await startFromKeyboard()
         }
+    }
+
+    static func recoverResult(for url: URL, from source: AppGroupCoordinator, now: Date = .now) -> Handoff? {
+        guard let item = source.read(now: now), item.phase == .result,
+            url == RecordingAttributes.copyURL(token: item.id.uuidString)
+        else { return nil }
+        return item
+    }
+
+    func startFromKeyboard() async {
+        // A cold URL launch can precede scene activation or overlap warmup.
+        for _ in 0..<180 {
+            if UIApplication.shared.applicationState == .active && phase != .loading { break }
+            try? await Task.sleep(for: .milliseconds(50))
+            if Task.isCancelled { return }
+        }
+        guard UIApplication.shared.applicationState == .active, phase == .idle else { return }
+        await start(fromKeyboard: true)
     }
 
     private(set) var loadStart = Date()
@@ -457,12 +495,27 @@ final class Dictation {
                 }
             }
             publish(.result)
-            copied = DictationClipboard.copy(text)
+            copied = await DictationClipboard.copy(text)
+            UserDefaults.standard.set(copied, forKey: "lastCopyConfirmed")
+            UserDefaults.standard.set(sharedResult, forKey: "lastKeyboardHandoff")
             durations["result"] = Self.elapsedMS(since: stopped)
-            status += copied ? " · kopiert" : " · in der App kopieren"
-            await endActivity(copied ? .copied : .ready)
-            phase = .idle
-            expireSoon()
+            if copied {
+                status += " · kopiert"
+                await endActivity(.copied)
+                phase = .idle
+                expireSoon()
+            } else {
+                // A failed clipboard write must not hide a successful keyboard handoff.
+                // Keep one explicit, take-bound copy action available while the result is valid.
+                status = sharedResult ? "In der WhisperLocal-Tastatur bereit" : "Diktat bereit"
+                copyActivityID = activityID
+                activityID = nil
+                phase = .idle
+                expireSoon()
+                if let copyActivityID, let deadline {
+                    await Self.send(copyActivityID, state: .init(.ready), final: false, staleDate: deadline)
+                }
+            }
         } catch {
             await endActivity(.failed)
             fail("Transkription fehlgeschlagen. Bitte in der App erneut versuchen.")
@@ -474,19 +527,29 @@ final class Dictation {
         await preview?.value
     }
 
-    func useOriginal() {
-        guard phase == .idle, !raw.isEmpty else { return }
+    func useOriginal() async {
+        guard phase == .idle, !raw.isEmpty, let deadline, deadline > .now else { return }
         text = raw
-        copied = DictationClipboard.copy(text)
-        status = copied ? "Original · kopiert" : "Original · in der App kopieren"
         publish(.result)
         expireSoon()
+        await copyResult()
     }
 
-    func copyResult() {
+    func copyResult() async {
         guard phase == .idle, let deadline, deadline > .now else { return }
-        copied = DictationClipboard.copy(text)
-        status = copied ? "Kopiert · 60 Sekunden" : "Kopieren fehlgeschlagen"
+        let take = id
+        let content = text
+        let confirmed = await DictationClipboard.copy(content)
+        guard id == take, phase == .idle, text == content, self.deadline == deadline else { return }
+        copied = confirmed
+        status = copied ? "Kopiert · 60 Sekunden" : "Kopie nicht bestätigt"
+        if copied { dismissCopyActivity() }
+    }
+
+    private func dismissCopyActivity() {
+        guard let copyActivityID else { return }
+        self.copyActivityID = nil
+        Task { await Self.send(copyActivityID, state: nil, final: true) }
     }
 
     private func fail(_ message: String) {
@@ -508,12 +571,12 @@ final class Dictation {
         } catch { sharedResult = false }
     }
 
-    private func expireSoon() {
-        deadline = .now.addingTimeInterval(60)
+    private func expireSoon(until date: Date = .now.addingTimeInterval(60)) {
+        deadline = date
         expiry?.cancel()
         expiry = Task {
-            try? await Task.sleep(for: .seconds(60))
-            if !Task.isCancelled { clear() }
+            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow)))
+            if !Task.isCancelled, deadline == date { clear() }
         }
     }
 
@@ -537,7 +600,8 @@ final class Dictation {
     }
 
     private nonisolated static func send(
-        _ id: String, state: RecordingAttributes.ContentState?, final: Bool, timestamp: Date = .now
+        _ id: String, state: RecordingAttributes.ContentState?, final: Bool, timestamp: Date = .now,
+        staleDate: Date? = nil
     ) async {
         guard let current = Activity<RecordingAttributes>.activities.first(where: { $0.id == id })
         else { return }
@@ -545,7 +609,7 @@ final class Dictation {
             state?.stage == .recording
             ? (state?.start ?? timestamp).addingTimeInterval(RecordingAttributes.maximumDuration)
             : Date.now.addingTimeInterval(final ? 5 : 320)
-        let content = state.map { ActivityContent(state: $0, staleDate: expiry) }
+        let content = state.map { ActivityContent(state: $0, staleDate: staleDate ?? expiry) }
         if final {
             // Ending immediately removes the Dynamic Island before the confirmation is visible.
             if let content {
@@ -561,14 +625,24 @@ final class Dictation {
 
 @MainActor
 enum DictationClipboard {
-    static func copy(_ text: String, to board: UIPasteboard = .general) -> Bool {
+    static func copy(_ text: String, to board: UIPasteboard = .general) async -> Bool {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         let previous = board.changeCount
         board.setItems(
             [["public.utf8-plain-text": text]],
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(60)])
-        // Background writes can be refused. Never read the user's clipboard contents.
-        return board.changeCount != previous
+        return await confirmWrite(previous: previous) { board.changeCount }
+    }
+
+    /// UIKit can defer changeCount until the end of the run loop. Do not retry
+    /// the write (which could overwrite another copy), or inspect clipboard text.
+    static func confirmWrite(previous: Int, count: () -> Int) async -> Bool {
+        if count() != previous { return true }
+        for delay in [30, 70, 150] {
+            try? await Task.sleep(for: .milliseconds(delay))
+            if count() != previous { return true }
+        }
+        return false
     }
 }
 
