@@ -18,13 +18,14 @@ struct WhisperLocalApp: App {
                         ($0.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt)
                             == AVAudioSession.InterruptionType.began.rawValue
                     else { return }
-                    Task { await Dictation.shared.finish() }
+                    Task { await Dictation.shared.finish(source: .interruption) }
                 }
         }
     }
 }
 
 struct DictationView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @State private var model = Dictation.shared
     @AppStorage("gesturePromptDismissed") private var gesturePromptDismissed = false
     @State private var showHelp = false
@@ -167,12 +168,7 @@ struct DictationView: View {
                 }
             }
             .sheet(isPresented: $showHelp) { SetupView() }
-        }.tint(
-            Color(
-                uiColor: UIColor { traits in
-                    traits.userInterfaceStyle == .dark
-                        ? .systemTeal : UIColor(red: 0.02, green: 0.42, blue: 0.41, alpha: 1)
-                }))
+        }.tint(colorScheme == .dark ? .teal : Color(red: 0.02, green: 0.42, blue: 0.41))
     }
 }
 

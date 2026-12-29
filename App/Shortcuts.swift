@@ -10,8 +10,8 @@ extension AudioRecordingIntent {
     @MainActor
     fileprivate func runDictation(_ mode: Mode? = nil) async throws {
         let controller = Dictation.shared
-        switch controller.phase {
-        case .idle:
+        switch controller.receiveShortcut() {
+        case .start:
             await controller.start(requested: mode) {
                 if UIApplication.shared.applicationState != .active {
                     guard systemContext.currentMode.canContinueInForeground else { return false }
@@ -26,12 +26,14 @@ extension AudioRecordingIntent {
                 return UIApplication.shared.applicationState == .active
             }
             if controller.phase == .idle { throw DictationError(message: controller.status) }
-        case .recording:
-            await controller.finish()
+        case .stop:
+            // Finish independently of cancellation of the originating shortcut.
+            let stop = Task { @MainActor in await controller.finish(source: .shortcut) }
+            await stop.value
             if controller.text.isEmpty || !controller.copied {
                 throw DictationError(message: controller.status)
             }
-        default: break
+        case .cancelStartup, .wait: break
         }
     }
 }

@@ -35,6 +35,27 @@ final class Dictation {
     private let engine = WhisperEngine(modelStore: ModelStore())
     private let group = AppGroupCoordinator()
     private var activityID: String?
+    private var cancelStart = false
+    private var automaticStop: ContinuousClock.Instant?
+    enum StopSource: String { case app, shortcut, island, automatic, interruption }
+    enum ShortcutAction: String { case start, stop, cancelStartup, wait }
+
+    static func shortcutAction(phase: Phase, sinceAutomaticStop: Duration?) -> ShortcutAction {
+        switch phase {
+        case .recording: .stop
+        case .starting: .cancelStartup
+        case .loading, .decoding: .wait
+        case .idle: (sinceAutomaticStop ?? .seconds(2)) < .seconds(1) ? .wait : .start
+        }
+    }
+
+    func receiveShortcut() -> ShortcutAction {
+        let action = Self.shortcutAction(
+            phase: phase, sinceAutomaticStop: automaticStop?.duration(to: .now))
+        UserDefaults.standard.set(action.rawValue, forKey: "lastShortcutAction")
+        if action == .cancelStartup { cancelStart = true }
+        return action
+    }
     private var recordingStart = Date.now
     private(set) var recordingMode: Mode = .correct
     private(set) var copied = false
@@ -47,6 +68,14 @@ final class Dictation {
     private var languageHint: String? { language.isEmpty ? nil : language }
 
     init() {
+        // A Live Activity can survive termination of its owning process. Only end
+        // activities already present at launch, never one created by a new shortcut.
+        let abandoned = Activity<RecordingAttributes>.activities.map(\.id)
+        if !abandoned.isEmpty {
+            Task {
+                for id in abandoned { await Self.send(id, state: nil, final: true) }
+            }
+        }
         // Remove an abandoned result after an earlier suspension or crash.
         if group.read() == nil { group.clear() }
     }
@@ -123,6 +152,8 @@ final class Dictation {
             guard ready, phase == .idle else { return }
         }
         phase = .starting
+        cancelStart = false
+        automaticStop = nil
         let permitted =
             AVAudioApplication.shared.recordPermission == .granted
             ? true : await AVAudioApplication.requestRecordPermission()
@@ -132,6 +163,11 @@ final class Dictation {
             return
         }
 
+        guard !cancelStart else {
+            phase = .idle
+            status = "Start abgebrochen"
+            return
+        }
         recordingMode = requested ?? mode
         id = UUID()
         clear()
@@ -143,7 +179,8 @@ final class Dictation {
                 activityID = try? Activity.request(
                     attributes: RecordingAttributes(
                         token: id.uuidString, mode: recordingMode.rawValue),
-                    content: ActivityContent(state: state, staleDate: .now.addingTimeInterval(300)),
+                    content: ActivityContent(
+                        state: state, staleDate: .now.addingTimeInterval(RecordingAttributes.maximumDuration)),
                     pushType: nil
                 ).id
             }
@@ -152,7 +189,12 @@ final class Dictation {
                 status = "Aktiviere Live-Aktivitäten oder starte in der App."
                 return
             }
+            UserDefaults.standard.removeObject(forKey: "lastStopSource")
             try await startMicrophone(bringForward: bringForward)
+            if cancelStart {
+                _ = recorder.stop()
+                throw CancellationError()
+            }
             recordingStart = .now
             began = .now
             phase = .recording
@@ -192,6 +234,7 @@ final class Dictation {
         try await MicrophoneStart.run(
             background: UIApplication.shared.applicationState != .active,
             start: { profile in
+                guard !cancelStart else { throw CancellationError() }
                 do {
                     try recorder.start(profile)
                     attempts.append("\(profile.rawValue) OK")
@@ -200,7 +243,10 @@ final class Dictation {
                     throw failure
                 }
             },
-            bringForward: bringForward)
+            bringForward: {
+                guard !cancelStart else { throw CancellationError() }
+                return try await bringForward()
+            })
     }
 
     private func monitor() {
@@ -223,7 +269,7 @@ final class Dictation {
                 if remaining <= 0 || began.duration(to: now) >= .seconds(limit)
                     || snapshot.failed || !recorder.running || lastAdvance.duration(to: now) > .seconds(3)
                 {
-                    await finish()
+                    await finish(source: .automatic)
                     return
                 }
                 try? await Task.sleep(for: .milliseconds(90))
@@ -251,7 +297,7 @@ final class Dictation {
         }
     }
 
-    func finish(cancel: Bool = false) async {
+    func finish(cancel: Bool = false, source: StopSource = .app) async {
         guard phase == .recording else { return }
         phase = .decoding
         // The timer may itself be the caller. Never cancel the final decode with it.
@@ -265,6 +311,7 @@ final class Dictation {
             }
         }
         let samples = recorder.stop()
+        UserDefaults.standard.set(cancel ? "discard" : source.rawValue, forKey: "lastStopSource")
         level = 0
         text = ""
         if cancel {
@@ -273,7 +320,10 @@ final class Dictation {
             status = "Transkribiere …"
             publish(.decoding)
         }
-        defer { releaseBackgroundTime() }
+        defer {
+            if source == .automatic || source == .interruption { automaticStop = .now }
+            releaseBackgroundTime()
+        }
         if cancel {
             await endActivity()
             await pending?.value
@@ -281,8 +331,9 @@ final class Dictation {
             return
         }
         do {
-            await pending?.value
-            await updateActivity(.transcribing)
+            // Stop the system timer before waiting for a slow or non-cooperative
+            // Whisper preview. Still serialize final inference with the preview.
+            await Self.announceStop(before: pending) { await updateActivity(.transcribing) }
             let result = try await engine.transcribe(samples: samples, language: languageHint)
             raw = HallucinationFilter.strip(result)
             guard !raw.isEmpty else {
@@ -314,6 +365,11 @@ final class Dictation {
             await endActivity(.failed)
             fail("Transkription fehlgeschlagen. Bitte in der App erneut versuchen.")
         }
+    }
+
+    static func announceStop(before preview: Task<Void, Never>?, notify: () async -> Void) async {
+        await notify()
+        await preview?.value
     }
 
     func useOriginal() {
@@ -367,7 +423,9 @@ final class Dictation {
 
     private func updateActivity(_ stage: RecordingAttributes.Stage, preview: String = "") async {
         guard let activityID else { return }
-        await Self.send(activityID, state: .init(stage, preview: preview, start: recordingStart), final: false)
+        await Self.send(
+            activityID, state: .init(stage, preview: preview, start: recordingStart), final: false,
+            timestamp: .now)
     }
 
     private func endActivity(_ stage: RecordingAttributes.Stage? = nil) async {
@@ -377,11 +435,14 @@ final class Dictation {
     }
 
     private nonisolated static func send(
-        _ id: String, state: RecordingAttributes.ContentState?, final: Bool
+        _ id: String, state: RecordingAttributes.ContentState?, final: Bool, timestamp: Date = .now
     ) async {
         guard let current = Activity<RecordingAttributes>.activities.first(where: { $0.id == id })
         else { return }
-        let expiry = Date.now.addingTimeInterval(final ? 5 : 320)
+        let expiry =
+            state?.stage == .recording
+            ? (state?.start ?? timestamp).addingTimeInterval(RecordingAttributes.maximumDuration)
+            : Date.now.addingTimeInterval(final ? 5 : 320)
         let content = state.map { ActivityContent(state: $0, staleDate: expiry) }
         if final {
             // Ending immediately removes the Dynamic Island before the confirmation is visible.
@@ -391,7 +452,7 @@ final class Dictation {
             }
             await current.end(content, dismissalPolicy: state == nil ? .immediate : .after(expiry))
         } else if let content {
-            await current.update(content)
+            await current.update(content, timestamp: timestamp)
         }
     }
 }

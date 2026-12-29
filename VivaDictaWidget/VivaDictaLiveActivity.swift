@@ -8,62 +8,79 @@ struct WhisperLocalActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RecordingAttributes.self) { context in
             // No transcript on the Lock Screen, even when notification previews are enabled.
-            HStack {
-                StageIcon(stage: context.state.stage)
+            let stage = context.state.displayStage(stale: context.isStale)
+            HStack(spacing: 10) {
+                StageIcon(stage: stage)
                 VStack(alignment: .leading) {
                     Text("WhisperLocal · " + context.attributes.mode).font(.caption).foregroundStyle(.secondary)
-                    if context.state.stage == .recording {
-                        Text(context.state.start, style: .timer).monospacedDigit()
+                    if stage == .recording {
+                        RecordingTimer(start: context.state.start)
                     } else {
-                        Text(context.state.stage.title).font(.headline)
+                        Text(stage.title).font(.headline)
                     }
                 }
-                Spacer()
-                if context.state.stage == .recording {
-                    RecordingButtons(token: context.attributes.token)
+                Spacer(minLength: 4)
+                if stage == .recording {
+                    RecordingButtons(token: context.attributes.token).labelStyle(.iconOnly)
                 }
             }.padding()
         } dynamicIsland: { context in
-            DynamicIsland {
+            let stage = context.state.displayStage(stale: context.isStale)
+            return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    HStack {
-                        StageIcon(stage: context.state.stage)
-                        Text(context.attributes.mode).font(.headline)
-                    }
+                    HStack(spacing: 5) {
+                        StageIcon(stage: stage)
+                        Text(context.attributes.mode).font(.subheadline.weight(.semibold))
+                            .lineLimit(1).minimumScaleFactor(0.78)
+                    }.padding(.leading, 3)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    if context.state.stage == .recording {
-                        Text(context.state.start, style: .timer).monospacedDigit()
-                            .frame(width: 56).multilineTextAlignment(.trailing)
+                    if stage == .recording {
+                        RecordingTimer(start: context.state.start).padding(.trailing, 4)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
-                        if context.state.stage == .recording {
-                            Text(
-                                context.state.preview.isEmpty
-                                    ? context.state.stage.title : context.state.preview
-                            )
-                            .lineLimit(2).truncationMode(.head).font(.subheadline)
-                            .frame(maxWidth: .infinity, alignment: .leading).privacySensitive()
-                            RecordingButtons(token: context.attributes.token).labelStyle(.titleAndIcon)
+                        if stage == .recording {
+                            Text(context.state.preview.isEmpty ? stage.title : context.state.preview)
+                                .lineLimit(2).truncationMode(.head).font(.subheadline)
+                                .frame(maxWidth: .infinity, alignment: .leading).privacySensitive()
+                            RecordingButtons(token: context.attributes.token)
+                                .labelStyle(.titleAndIcon).padding(.horizontal, 10)
                         } else {
-                            Text(context.state.stage.title).foregroundStyle(.secondary)
+                            Text(stage.title).font(.subheadline).multilineTextAlignment(.center)
                         }
-                    }
+                    }.padding(.horizontal, 6).padding(.bottom, 4)
                 }
             } compactLeading: {
-                StageIcon(stage: context.state.stage)
+                StageIcon(stage: stage).font(.system(size: 14, weight: .semibold))
             } compactTrailing: {
-                if context.state.stage == .recording {
-                    Text(context.state.start, style: .timer).monospacedDigit().frame(width: 46)
+                if stage == .recording {
+                    RecordingTimer(start: context.state.start)
                 } else {
-                    Text(context.state.stage.shortLabel).font(.caption2)
+                    Text(stage.shortLabel).font(.system(size: 11, weight: .medium))
+                        .lineLimit(1).minimumScaleFactor(0.8)
                 }
             } minimal: {
-                StageIcon(stage: context.state.stage)
+                StageIcon(stage: stage).font(.system(size: 13, weight: .semibold))
             }
+            .contentMargins(.leading, 11, for: .compactLeading)
+            .contentMargins(.trailing, 12, for: .compactTrailing)
+            .contentMargins([.horizontal, .bottom], 18, for: .expanded)
         }
+    }
+}
+
+private struct RecordingTimer: View {
+    let start: Date
+    var body: some View {
+        Text(
+            timerInterval: start...start.addingTimeInterval(RecordingAttributes.maximumDuration),
+            countsDown: false, showsHours: false
+        )
+        .font(.system(size: 14, weight: .medium).monospacedDigit())
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .multilineTextAlignment(.center).frame(width: 40)
     }
 }
 
@@ -71,7 +88,8 @@ extension RecordingAttributes.Stage {
     fileprivate var shortLabel: String {
         switch self {
         case .recording: "REC"
-        case .starting, .transcribing, .correcting, .summarizing: "…"
+        case .starting: "Start"
+        case .transcribing, .correcting, .summarizing: "Text"
         case .copied: "Kopiert"
         case .ready: "Öffnen"
         case .failed: "Fehler"
@@ -96,13 +114,13 @@ private struct StageIcon: View {
 private struct RecordingButtons: View {
     let token: String
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Button(intent: StopRecording(token, discard: true)) {
                 Label("Verwerfen", systemImage: "trash")
             }.buttonStyle(.bordered).tint(.red)
             Button(intent: StopRecording(token)) {
                 Label("Stopp", systemImage: "stop.fill")
-            }.buttonStyle(.borderedProminent).tint(.teal)
-        }
+            }.buttonStyle(.borderedProminent).tint(Color(red: 0.02, green: 0.43, blue: 0.42))
+        }.font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.82)
     }
 }

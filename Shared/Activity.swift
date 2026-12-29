@@ -3,6 +3,7 @@ import AppIntents
 import Foundation
 
 struct RecordingAttributes: ActivityAttributes, Sendable {
+    static let maximumDuration: TimeInterval = 300
     let token: String
     let mode: String
 
@@ -28,12 +29,28 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
         let preview: String
         let start: Date
 
+        func displayStage(stale: Bool) -> Stage {
+            if stale && (stage == .starting || stage == .recording) { return .failed }
+            return stage
+        }
+
         init(_ stage: Stage, preview: String = "", start: Date = .now) {
             self.start = start
             self.stage = stage
             // Live Activities share a 4 KB budget. Bound bytes as well as visible characters.
             let tail = preview.suffix(58)
-            self.preview = stage == .recording && tail.utf8.count <= 512 ? String(tail) : ""
+            guard stage == .recording, tail.utf8.count <= 512 else {
+                self.preview = ""
+                return
+            }
+            if tail.startIndex == preview.startIndex {
+                self.preview = String(tail)
+            } else {
+                let words = tail.dropFirst(2)
+                let boundary = words.firstIndex(where: { $0.isWhitespace })
+                let suffix = boundary.map { words[$0...].drop(while: { $0.isWhitespace }) } ?? words
+                self.preview = "… " + (suffix.isEmpty ? String(words) : String(suffix))
+            }
         }
     }
 }
@@ -54,7 +71,7 @@ struct StopRecording: LiveActivityIntent, AudioRecordingIntent {
     func perform() async throws -> some IntentResult {
         #if MAIN_APP
             let controller = Dictation.shared
-            if controller.id.uuidString == token { await controller.finish(cancel: discard) }
+            if controller.id.uuidString == token { await controller.finish(cancel: discard, source: .island) }
         #endif
         return .result()
     }

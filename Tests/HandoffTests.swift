@@ -128,16 +128,51 @@ final class HandoffTests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testSecondBackTapStopsEvenDuringStartupAndDoesNotRestartDuringDecode() {
+        for (phase, action): (Dictation.Phase, Dictation.ShortcutAction) in [
+            (.idle, .start), (.starting, .cancelStartup), (.recording, .stop),
+            (.decoding, .wait), (.loading, .wait),
+        ] {
+            XCTAssertEqual(Dictation.shortcutAction(phase: phase, sinceAutomaticStop: nil), action)
+        }
+        XCTAssertEqual(Dictation.shortcutAction(phase: .idle, sinceAutomaticStop: .milliseconds(500)), .wait)
+        XCTAssertEqual(Dictation.shortcutAction(phase: .idle, sinceAutomaticStop: .seconds(2)), .start)
+    }
+
+    @MainActor
+    func testStopIsVisibleBeforeOutstandingPreviewFinishes() async {
+        var events: [String] = []
+        let pending = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(50))
+            events.append("preview done")
+        }
+        await Dictation.announceStop(before: pending) { events.append("timer removed") }
+        XCTAssertEqual(events, ["timer removed", "preview done"])
+    }
+
+    func testStaleLiveActivityNeverKeepsCounting() {
+        typealias State = RecordingAttributes.ContentState
+        XCTAssertEqual(RecordingAttributes.maximumDuration, Double(RecordingActivity.limitSeconds))
+        XCTAssertEqual(State(.recording).displayStage(stale: false), .recording)
+        XCTAssertEqual(State(.recording).displayStage(stale: true), .failed)
+        XCTAssertEqual(State(.starting).displayStage(stale: true), .failed)
+        XCTAssertEqual(State(.copied).displayStage(stale: true), .copied)
+    }
+
     func testActivityPreviewIsBoundedAndRemovedWhenRecordingEnds() throws {
         typealias State = RecordingAttributes.ContentState
         let text = String(repeating: "Wort ", count: 100) + "Ende"
         let draft = State(.recording, preview: text)
-        XCTAssertEqual(draft.preview, String(text.suffix(58)))
+        XCTAssertTrue(draft.preview.hasPrefix("… Wort "))
+        XCTAssertTrue(draft.preview.hasSuffix("Ende"))
+        XCTAssertLessThanOrEqual(draft.preview.count, 58)
+        XCTAssertEqual(State(.recording, preview: "Alles da").preview, "Alles da")
         XCTAssertLessThan(try JSONEncoder().encode(draft).count, 1024)
         let veryLongCharacter = "a" + String(repeating: "\u{301}", count: 900)
         XCTAssertTrue(State(.recording, preview: veryLongCharacter).preview.isEmpty)
         for stage: RecordingAttributes.Stage in [
-            .transcribing, .correcting, .summarizing, .copied, .ready, .failed,
+            .starting, .transcribing, .correcting, .summarizing, .copied, .ready, .failed,
         ] {
             XCTAssertTrue(State(stage, preview: text).preview.isEmpty)
         }
