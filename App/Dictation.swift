@@ -152,10 +152,7 @@ final class Dictation {
                 status = "Aktiviere Live-Aktivitäten oder starte in der App."
                 return
             }
-            try await MicrophoneStart.run(
-                background: shortcut && UIApplication.shared.applicationState != .active,
-                start: { try recorder.start(mix: $0) },
-                bringForward: { try await bringForward?() ?? false })
+            try await startMicrophone(bringForward: bringForward)
             recordingStart = .now
             began = .now
             phase = .recording
@@ -182,6 +179,28 @@ final class Dictation {
             await endActivity()
             fail("Aufnahmestart abgebrochen. Du kannst direkt in WhisperLocal diktieren.")
         }
+    }
+
+    private func startMicrophone(bringForward: (@MainActor () async throws -> Bool)?) async throws {
+        guard let bringForward else {
+            try recorder.start(.foreground)
+            return
+        }
+        // Keep only the most recent shortcut's audio profiles and numeric errors.
+        var attempts: [String] = []
+        defer { UserDefaults.standard.set(attempts, forKey: "lastShortcutStart") }
+        try await MicrophoneStart.run(
+            background: UIApplication.shared.applicationState != .active,
+            start: { profile in
+                do {
+                    try recorder.start(profile)
+                    attempts.append("\(profile.rawValue) OK")
+                } catch let failure as MicrophoneFailure {
+                    attempts.append("\(profile.rawValue) \(failure.step.rawValue) \(failure.code)")
+                    throw failure
+                }
+            },
+            bringForward: bringForward)
     }
 
     private func monitor() {

@@ -14,10 +14,14 @@ Dieses Projekt ist ein eigenständiger, stark reduzierter Fork von [VivaDicta](h
 
 ## Diktieren
 
-- Öffne ein Textfeld. Tippe hinten zweimal für Korrektur oder dreimal für eine Kurzfassung. Wenn iOS den Hintergrundstart blockiert, versucht der Kurzbefehl, WhisperLocal zu öffnen und das Mikrofon dort einmal neu zu starten. Bestätige gegebenenfalls den Wechsel. Sprich, sobald der Timer läuft. Du kannst dann wieder zur Ziel-App wechseln. Die Geste legt den Modus für diese Aufnahme fest. Für Aufnahmen in der App kannst du auch **Wörtlich** auswählen.
+- Öffne ein Textfeld. Tippe hinten zweimal für Korrektur oder dreimal für eine Kurzfassung. Falls der Mikrofonstart im Hintergrund fehlschlägt, wartet WhisperLocal 350 ms und versucht es ohne die Option für hochauflösende Bluetooth-Aufnahmen erneut. Erst nach zwei Fehlversuchen versucht der Kurzbefehl, WhisperLocal zu öffnen und das Mikrofon dort zu starten. Bestätige gegebenenfalls den Wechsel. Sprich, sobald der Timer läuft. Du kannst dann wieder zur Ziel-App wechseln. Die Geste legt den Modus für diese Aufnahme fest. Für Aufnahmen in der App kannst du auch **Wörtlich** auswählen.
 - Halte die Dynamic Island gedrückt, um die jüngsten Wörter zu sehen. Tippe auf **Stopp** oder **Verwerfen**. Du kannst auch erneut die Geste verwenden. Nach 20 Sekunden ohne Sprache, sechs Sekunden Sprechpause oder fünf Minuten Gesamtdauer endet die Aufnahme automatisch.
 - Whisper verarbeitet zum Schluss das ganze Diktat. Erst dann erfolgt die optionale Textbearbeitung. Wenn Apple Intelligence fehlt, zu lange braucht oder die Anredeprüfung anschlägt, bleibt das Original erhalten. Mit **Original** lässt sich eine Bearbeitung zurücknehmen.
 - Sobald **Kopiert** erscheint, tippe im Textfeld auf **Einsetzen**. Wenn iOS den Hintergrundstart oder die Zwischenablage einschränkt, starte das Diktat in WhisperLocal bzw. tippe dort auf **Kopieren**.
+
+### Automatisch zur vorherigen App zurückkehren
+
+Falls iOS einen Wechsel erzwingt, kannst du im persönlichen Kurzbefehl vor die Diktataktion **Aktuelle App abrufen** und dahinter **App öffnen** setzen. Wähle als Ziel der letzten Aktion die App aus dem ersten Schritt. Dabei kann WhisperLocal kurz sichtbar werden. Ob der Cursor im Textfeld bleibt, hängt von der Ziel-App ab.
 
 ### Optionale Tastatur
 
@@ -25,6 +29,7 @@ Aktiviere die Erweiterung über die Einrichtung in der App oder über **Einstell
 
 ## Datenschutz
 
+- Für die Fehlersuche bleiben lokal nur die Audioprofile und Fehlercodes bzw. der Erfolgsstatus des letzten Mikrofonstarts per Kurzbefehl erhalten. Der nächste Start überschreibt diese Angaben.
 - Die App hält Audio nur im Arbeitsspeicher. Sie führt keinen Diktatverlauf und verwendet weder Cloud-KI noch Anmeldungen, Telemetrie oder externe Update-Dienste.
 - Die Tastatur liest nur den aktuellen Übergabestand der App Group. Zum Einfügen nutzt sie den Textkontext für Leerzeichen. Sie schreibt keine Tastenanschläge in den gemeinsamen Speicher.
 - Die App überschreibt eine einzelne, mit iOS-Dateischutz versehene Cache-Datei für Vorschau und Ergebnis. Die Tastatur verwirft Einträge nach 60 Sekunden. Wenn iOS die Haupt-App anhält, wird die Datei gegebenenfalls erst beim nächsten Aktivieren gelöscht. **Löschen** entfernt das Ergebnis in der App und der gemeinsamen Ablage.

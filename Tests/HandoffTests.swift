@@ -18,12 +18,55 @@ final class HandoffTests: XCTestCase {
 
     @MainActor
     func testBackgroundSuccessKeepsCurrentApp() async throws {
-        var attempts: [Bool] = []
+        var attempts: [RecordingAudioSession.Profile] = []
         try await MicrophoneStart.run(background: true, start: { attempts.append($0) }) {
             XCTFail("Unexpected app switch")
             return false
         }
-        XCTAssertEqual(attempts, [true])
+        XCTAssertEqual(attempts, [.background])
+    }
+
+    @MainActor
+    func testRetryAfterAudioSessionFailureStaysInCurrentApp() async throws {
+        var attempts: [RecordingAudioSession.Profile] = []
+        try await MicrophoneStart.run(
+            background: true,
+            start: { profile in
+                attempts.append(profile)
+                if profile == .background { throw MicrophoneFailure(step: .session, code: 561_145_187) }
+                XCTAssertTrue(profile.options.contains(.mixWithOthers))
+                XCTAssertTrue(profile.options.contains(.allowBluetoothHFP))
+                XCTAssertFalse(profile.options.contains(.bluetoothHighQualityRecording))
+            }
+        ) {
+            XCTFail("No app switch when the second background attempt works")
+            return false
+        }
+        XCTAssertEqual(attempts, [.background, .retry])
+    }
+
+    @MainActor
+    func testCancellationDuringRetryDelayDoesNotOpenAppOrStartAgain() async throws {
+        var attempts = 0
+        let task = Task { @MainActor in
+            try await MicrophoneStart.run(
+                background: true,
+                start: { _ in
+                    attempts += 1
+                    withUnsafeCurrentTask { $0?.cancel() }
+                    throw MicrophoneFailure(step: .session, code: 1)
+                }
+            ) {
+                XCTFail("Unexpected app switch")
+                return true
+            }
+        }
+        do {
+            try await task.value
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {
+            XCTAssertEqual(attempts, 1)
+        }
     }
 
     @MainActor
@@ -31,15 +74,15 @@ final class HandoffTests: XCTestCase {
         var events: [String] = []
         try await MicrophoneStart.run(
             background: true,
-            start: { mix in
-                events.append(mix ? "background" : "foreground")
-                if mix { throw MicrophoneFailure(step: .session, code: 561_145_187) }
+            start: { profile in
+                events.append(profile.rawValue)
+                if profile != .foreground { throw MicrophoneFailure(step: .session, code: 561_145_187) }
             }
         ) {
             events.append("activate")
             return true
         }
-        XCTAssertEqual(events, ["background", "activate", "foreground"])
+        XCTAssertEqual(events, ["background", "retry", "activate", "foreground"])
     }
 
     @MainActor
@@ -60,7 +103,7 @@ final class HandoffTests: XCTestCase {
                 }
                 XCTFail("Expected failure")
             } catch let failure as MicrophoneFailure {
-                XCTAssertEqual(attempts, background && permitted ? 2 : 1)
+                XCTAssertEqual(attempts, background ? (permitted ? 3 : 2) : 1)
                 XCTAssertEqual(transitions, background ? 1 : 0)
                 XCTAssertEqual(failure.code, 1000 + attempts)
                 XCTAssertTrue(failure.message.contains("Aufnahmestart"))
@@ -81,7 +124,7 @@ final class HandoffTests: XCTestCase {
             ) { throw CancellationError() }
             XCTFail("Expected cancellation")
         } catch is CancellationError {
-            XCTAssertEqual(attempts, 1)
+            XCTAssertEqual(attempts, 2)
         }
     }
 

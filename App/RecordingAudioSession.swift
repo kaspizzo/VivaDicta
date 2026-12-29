@@ -5,20 +5,30 @@
     import Foundation
 
     enum RecordingAudioSession {
-        static func activate(mix: Bool) throws {
+        enum Profile: String {
+            case foreground, background, retry
+
+            var options: AVAudioSession.CategoryOptions {
+                switch self {
+                case .foreground: [.allowBluetoothHFP, .bluetoothHighQualityRecording]
+                case .background: [.mixWithOthers, .allowBluetoothHFP, .bluetoothHighQualityRecording]
+                case .retry: [.mixWithOthers, .allowBluetoothHFP]
+                }
+            }
+        }
+
+        static func activate(_ profile: Profile) throws {
             let session = AVAudioSession.sharedInstance()
-            var options: AVAudioSession.CategoryOptions = [.allowBluetoothHFP]
-            if mix { options.insert(.mixWithOthers) }
+            let options = profile.options
             do {
+                try session.setCategory(.playAndRecord, mode: .default, options: options)
+            } catch {
+                guard options.contains(.bluetoothHighQualityRecording) else { throw error }
                 try session.setCategory(
                     .playAndRecord, mode: .default,
-                    options: options.union(.bluetoothHighQualityRecording))
-            } catch {
-                // A route without high-quality Bluetooth support can still use HFP.
-                try session.setCategory(.playAndRecord, mode: .default, options: options)
+                    options: options.subtracting(.bluetoothHighQualityRecording))
             }
             try session.setActive(true)
-            try? session.setPreferredInput(nil)
         }
 
         static func deactivate() {

@@ -9,10 +9,10 @@ final class AudioRecorder {
     private var engine: AVAudioEngine?
     private var buffer = CaptureBuffer()
 
-    func start(mix: Bool) throws {
+    func start(_ profile: RecordingAudioSession.Profile) throws {
         var step = MicrophoneFailure.Step.session
         do {
-            try RecordingAudioSession.activate(mix: mix)
+            try RecordingAudioSession.activate(profile)
             step = .input
             let audio = AVAudioEngine()
             let capture = CaptureBuffer()
@@ -128,20 +128,30 @@ struct MicrophoneFailure: Error {
 
 @MainActor
 enum MicrophoneStart {
-    /// Hold the same take and Live Activity while iOS brings the intent to the foreground.
+    /// Keep a single Live Activity. Let the input route settle after the failed
+    /// session is deactivated, then retry without the high-quality Bluetooth option.
     static func run(
         background: Bool,
-        start: (Bool) throws -> Void,
+        start: (RecordingAudioSession.Profile) throws -> Void,
         bringForward: () async throws -> Bool
     ) async throws {
         try Task.checkCancellation()
+        guard background else { return try start(.foreground) }
         do {
-            // A nonmixable session can fail in the background with cannotInterruptOthers.
-            try start(background)
+            try start(.background)
+            return
+        } catch is MicrophoneFailure {
+            try await Task.sleep(for: .milliseconds(350))
+        }
+
+        try Task.checkCancellation()
+        do {
+            try start(.retry)
         } catch let failure as MicrophoneFailure {
-            guard background, try await bringForward() else { throw failure }
             try Task.checkCancellation()
-            try start(false)
+            guard try await bringForward() else { throw failure }
+            try Task.checkCancellation()
+            try start(.foreground)
         }
     }
 }
