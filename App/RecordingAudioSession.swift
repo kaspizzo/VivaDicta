@@ -4,7 +4,11 @@
     import AVFoundation
     import Foundation
 
-    enum RecordingAudioSession {
+    @MainActor struct RecordingAudioSession {
+        let activate: @MainActor (Profile) throws -> Void
+        let deactivate: @MainActor () -> Void
+        static let system = RecordingAudioSession(activate: configure, deactivate: release)
+
         enum Profile: String {
             case foreground, background, retry
 
@@ -17,7 +21,7 @@
             }
         }
 
-        static func activate(_ profile: Profile) throws {
+        private static func configure(_ profile: Profile) throws {
             let session = AVAudioSession.sharedInstance()
             let options = profile.options
             do {
@@ -31,7 +35,7 @@
             try session.setActive(true)
         }
 
-        static func deactivate() {
+        private static func release() {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }

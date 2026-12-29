@@ -9,11 +9,9 @@ final class AudioRecorder {
     private var engine: AVAudioEngine?
     private var buffer = CaptureBuffer()
 
-    func start(_ profile: RecordingAudioSession.Profile) throws {
-        var step = MicrophoneFailure.Step.session
+    func startEngine() throws {
+        var step = MicrophoneFailure.Step.input
         do {
-            try RecordingAudioSession.activate(profile)
-            step = .input
             let audio = AVAudioEngine()
             let capture = CaptureBuffer()
             try capture.connect(audio.inputNode)
@@ -23,7 +21,9 @@ final class AudioRecorder {
             audio.prepare()
             try audio.start()
         } catch {
-            _ = stop()
+            // A failed engine must not tear down the session needed for the retry.
+            resetEngine()
+            _ = buffer.take()
             throw MicrophoneFailure(step: step, code: (error as NSError).code)
         }
     }
@@ -32,11 +32,15 @@ final class AudioRecorder {
     var running: Bool { engine?.isRunning == true }
     func preview() -> [Float] { buffer.suffix(160_000) }
 
-    func stop() -> [Float] {
+    private func resetEngine() {
         engine?.stop()
         engine?.inputNode.removeTap(onBus: 0)
         engine = nil
-        RecordingAudioSession.deactivate()
+    }
+
+    func stop() -> [Float] {
+        resetEngine()
+        RecordingAudioSession.system.deactivate()
         return buffer.take()
     }
 }
@@ -117,7 +121,8 @@ struct MicrophoneFailure: Error {
         switch code {
         case AVAudioSession.ErrorCode.insufficientPriority.rawValue:
             return "Mikrofon belegt. Beende gegebenenfalls den Anruf oder die andere Aufnahme. \(detail)"
-        case AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue,
+        case AVAudioSession.ErrorCode.cannotStartPlaying.rawValue,
+            AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue,
             AVAudioSession.ErrorCode.cannotStartRecording.rawValue:
             return "iOS hat den Aufnahmestart blockiert. Starte das Diktat direkt in WhisperLocal. \(detail)"
         default:
@@ -128,30 +133,62 @@ struct MicrophoneFailure: Error {
 
 @MainActor
 enum MicrophoneStart {
-    /// Keep a single Live Activity. Let the input route settle after the failed
-    /// session is deactivated, then retry without the high-quality Bluetooth option.
+    /// Transfer the session to the recorder only after the engine starts.
+    /// iOS can reject a second activation even when the first one worked.
     static func run(
         background: Bool,
+        session: RecordingAudioSession,
         start: (RecordingAudioSession.Profile) throws -> Void,
+        report: (String) -> Void = { _ in },
         bringForward: () async throws -> Bool
     ) async throws {
-        try Task.checkCancellation()
-        guard background else { return try start(.foreground) }
+        var active = false
+        func release() {
+            if active {
+                session.deactivate()
+                active = false
+            }
+        }
+        defer { release() }
+
+        func attempt(_ profile: RecordingAudioSession.Profile) throws {
+            try Task.checkCancellation()
+            let label = active ? "retryEngine" : profile.rawValue
+            do {
+                if !active {
+                    do {
+                        try session.activate(profile)
+                        active = true
+                    } catch {
+                        throw MicrophoneFailure(step: .session, code: (error as NSError).code)
+                    }
+                }
+                try start(profile)
+                active = false  // AudioRecorder.stop now owns deactivation.
+                report("\(label) OK")
+            } catch let failure as MicrophoneFailure {
+                report("\(label) \(failure.step.rawValue) \(failure.code)")
+                throw failure
+            }
+        }
+
+        guard background else { return try attempt(.foreground) }
         do {
-            try start(.background)
+            try attempt(.background)
             return
         } catch is MicrophoneFailure {
+            // Give the route time to settle. If activation failed, the retry uses
+            // simpler Bluetooth options. Otherwise only rebuild the input engine.
             try await Task.sleep(for: .milliseconds(350))
         }
 
-        try Task.checkCancellation()
         do {
-            try start(.retry)
+            try attempt(.retry)
         } catch let failure as MicrophoneFailure {
+            release()
             try Task.checkCancellation()
             guard try await bringForward() else { throw failure }
-            try Task.checkCancellation()
-            try start(.foreground)
+            try attempt(.foreground)
         }
     }
 }

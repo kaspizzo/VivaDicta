@@ -224,28 +224,21 @@ final class Dictation {
     }
 
     private func startMicrophone(bringForward: (@MainActor () async throws -> Bool)?) async throws {
-        guard let bringForward else {
-            try recorder.start(.foreground)
-            return
-        }
-        // Keep only the most recent shortcut's audio profiles and numeric errors.
         var attempts: [String] = []
-        defer { UserDefaults.standard.set(attempts, forKey: "lastShortcutStart") }
+        defer {
+            if bringForward != nil { UserDefaults.standard.set(attempts, forKey: "lastShortcutStart") }
+        }
         try await MicrophoneStart.run(
-            background: UIApplication.shared.applicationState != .active,
-            start: { profile in
+            background: bringForward != nil && UIApplication.shared.applicationState != .active,
+            session: .system,
+            start: { _ in
                 guard !cancelStart else { throw CancellationError() }
-                do {
-                    try recorder.start(profile)
-                    attempts.append("\(profile.rawValue) OK")
-                } catch let failure as MicrophoneFailure {
-                    attempts.append("\(profile.rawValue) \(failure.step.rawValue) \(failure.code)")
-                    throw failure
-                }
+                try recorder.startEngine()
             },
+            report: { attempts.append($0) },
             bringForward: {
                 guard !cancelStart else { throw CancellationError() }
-                return try await bringForward()
+                return try await bringForward?() ?? false
             })
     }
 

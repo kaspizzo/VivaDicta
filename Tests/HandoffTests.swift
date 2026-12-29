@@ -6,6 +6,10 @@ import XCTest
 @testable import WhisperLocal
 
 final class HandoffTests: XCTestCase {
+    @MainActor private var inertSession: RecordingAudioSession {
+        RecordingAudioSession(activate: { _ in }, deactivate: {})
+    }
+
     func testBothGesturesAndLegacyActionSupportForegroundRecovery() {
         for modes in [
             CorrectDictation.supportedModes, SummarizeDictation.supportedModes,
@@ -19,7 +23,7 @@ final class HandoffTests: XCTestCase {
     @MainActor
     func testBackgroundSuccessKeepsCurrentApp() async throws {
         var attempts: [RecordingAudioSession.Profile] = []
-        try await MicrophoneStart.run(background: true, start: { attempts.append($0) }) {
+        try await MicrophoneStart.run(background: true, session: inertSession, start: { attempts.append($0) }) {
             XCTFail("Unexpected app switch")
             return false
         }
@@ -29,14 +33,18 @@ final class HandoffTests: XCTestCase {
     @MainActor
     func testRetryAfterAudioSessionFailureStaysInCurrentApp() async throws {
         var attempts: [RecordingAudioSession.Profile] = []
-        try await MicrophoneStart.run(
-            background: true,
-            start: { profile in
+        let session = RecordingAudioSession(
+            activate: { profile in
                 attempts.append(profile)
-                if profile == .background { throw MicrophoneFailure(step: .session, code: 561_145_187) }
+                if profile == .background { throw NSError(domain: NSOSStatusErrorDomain, code: 561_015_905) }
                 XCTAssertTrue(profile.options.contains(.mixWithOthers))
                 XCTAssertTrue(profile.options.contains(.allowBluetoothHFP))
                 XCTAssertFalse(profile.options.contains(.bluetoothHighQualityRecording))
+            }, deactivate: { XCTFail("No active session to release before a successful retry") })
+        try await MicrophoneStart.run(
+            background: true, session: session,
+            start: { profile in
+                XCTAssertEqual(profile, .retry)
             }
         ) {
             XCTFail("No app switch when the second background attempt works")
@@ -46,11 +54,56 @@ final class HandoffTests: XCTestCase {
     }
 
     @MainActor
+    func testEngineFailureReusesSessionWhenReactivationWouldBeDenied() async throws {
+        var activations = 0
+        var diagnostics: [String] = []
+        let session = RecordingAudioSession(
+            activate: { _ in
+                activations += 1
+                if activations > 1 { throw NSError(domain: NSOSStatusErrorDomain, code: 561_015_905) }
+            }, deactivate: { XCTFail("Do not drop the active session between engine attempts") })
+        try await MicrophoneStart.run(
+            background: true, session: session,
+            start: { profile in
+                if profile == .background { throw MicrophoneFailure(step: .engine, code: 2_003_329_396) }
+            }, report: { diagnostics.append($0) }
+        ) {
+            XCTFail("No foreground switch expected")
+            return false
+        }
+        XCTAssertEqual(activations, 1)
+        XCTAssertEqual(diagnostics, ["background Aufnahmestart 2003329396", "retryEngine OK"])
+    }
+
+    @MainActor
+    func testReleaseBeforeOpeningAppAndAfterFinalFailure() async throws {
+        var events: [String] = []
+        let session = RecordingAudioSession(
+            activate: { events.append($0.rawValue) }, deactivate: { events.append("release") })
+        do {
+            try await MicrophoneStart.run(
+                background: true, session: session,
+                start: { _ in
+                    throw MicrophoneFailure(step: .input, code: 1)
+                }
+            ) {
+                events.append("switch")
+                return true
+            }
+            XCTFail("Expected failure")
+        } catch is MicrophoneFailure {
+            XCTAssertEqual(events, ["background", "release", "switch", "foreground", "release"])
+        }
+    }
+
+    @MainActor
     func testCancellationDuringRetryDelayDoesNotOpenAppOrStartAgain() async throws {
         var attempts = 0
+        var released = 0
+        let session = RecordingAudioSession(activate: { _ in }, deactivate: { released += 1 })
         let task = Task { @MainActor in
             try await MicrophoneStart.run(
-                background: true,
+                background: true, session: session,
                 start: { _ in
                     attempts += 1
                     withUnsafeCurrentTask { $0?.cancel() }
@@ -66,6 +119,7 @@ final class HandoffTests: XCTestCase {
             XCTFail("Expected cancellation")
         } catch is CancellationError {
             XCTAssertEqual(attempts, 1)
+            XCTAssertEqual(released, 1)
         }
     }
 
@@ -73,7 +127,7 @@ final class HandoffTests: XCTestCase {
     func testBackgroundRejectionRetriesOnceAfterActivation() async throws {
         var events: [String] = []
         try await MicrophoneStart.run(
-            background: true,
+            background: true, session: inertSession,
             start: { profile in
                 events.append(profile.rawValue)
                 if profile != .foreground { throw MicrophoneFailure(step: .session, code: 561_145_187) }
@@ -92,7 +146,7 @@ final class HandoffTests: XCTestCase {
             var transitions = 0
             do {
                 try await MicrophoneStart.run(
-                    background: background,
+                    background: background, session: inertSession,
                     start: { _ in
                         attempts += 1
                         throw MicrophoneFailure(step: .engine, code: 1000 + attempts)
@@ -116,7 +170,7 @@ final class HandoffTests: XCTestCase {
         var attempts = 0
         do {
             try await MicrophoneStart.run(
-                background: true,
+                background: true, session: inertSession,
                 start: { _ in
                     attempts += 1
                     throw MicrophoneFailure(step: .input, code: 0)
