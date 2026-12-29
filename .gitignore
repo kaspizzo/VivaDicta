@@ -1,137 +1,16 @@
-# macOS
 .DS_Store
-.AppleDouble
-.LSOverride
-Icon?
-._*
-
-meta/
-metadata/
-
-# Xcode
-build/
-DerivedData/
-.derivedData/
-*.pbxuser
-!default.pbxuser
-*.mode1v3
-!default.mode1v3
-*.mode2v3
-!default.mode2v3
-*.perspectivev3
-!default.perspectivev3
-xcuserdata/
-*.xccheckout
-*.xcscmblueprint
-*.xcuserstate
-
-# SwiftPM
-.swiftpm/
-Package.resolved
-
-# Carthage
-Carthage/Build/
-
-# CocoaPods
-Pods/
-Podfile.lock
-
-# Fastlane
-fastlane/report.xml
-fastlane/Preview.html
-fastlane/screenshots/
-fastlane/test_output/
-fastlane/.env
-
-# Archives
-*.xcarchive
-
-# Code coverage
-*.xccoverage
-*.profraw
-*.profdata
-
-# Asset catalog compiler cache
-*.assetcatalog
-
-# SwiftUI Previews
-*.preview-thumbnails
-
-# Simulator logs
-*.simruntime
-
-# SwiftLint
-.swiftlint.yml
-
-# IDE workspace
-*.xcworkspace
-
-# AppCenter
-appcenter-pre-build.sh
-appcenter-post-build.sh
-
-# Crash logs
-*.crash
-
-# SPM build artifacts
 .build/
-
-# Build benchmark artifacts
-.build-benchmark/
-
-# Temporary files
-*.tmp
-*.temp
-*.swp
-
-# Logs
+.swiftpm/
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+*.xcresult
 *.log
-logs/
-
-# mcpli
-.mcpli/
-
-# Node.js / TypeScript
-/node_modules
-dist/
-*.tsbuildinfo
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Misc
-*.orig
-*.backup
-*.xcuserdatad
-
-# Claude Code
-.claude_code/
-
-claude_session_*
-.claude_context
-.claude_memory
-.claude_cache
-*.claude_temp
-.claude/scheduled_tasks.lock
-
-# But keep CLAUDE.md files
-!CLAUDE.md
-!**/CLAUDE.md
-
-buildServer.json
-Makefile
-
-
-llmtemp/
-llmtempArchive/docs/
-docs/
-internal/
-
-
-settings.local.json
-skills-lock.json
-
-.trees/
-.understand-anything/
-Tuist.swift
-__pycache__/
+*.p12
+*.mobileprovision
+*.xcarchive
+*.ipa
+*.wav
+*.m4a
+*.mlmodelc/

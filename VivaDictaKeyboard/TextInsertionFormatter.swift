@@ -16,7 +16,7 @@ class TextInsertionFormatter {
         let charAfterCursor: Character?
     }
 
-    static func getInsertionContext(from proxy: UITextDocumentProxy) -> InsertionContext {
+    @MainActor static func getInsertionContext(from proxy: UITextDocumentProxy) -> InsertionContext {
         let textBefore = proxy.documentContextBeforeInput ?? ""
         let textAfter = proxy.documentContextAfterInput ?? ""
 
@@ -30,11 +30,10 @@ class TextInsertionFormatter {
 
     static func formatTextForInsertion(_ text: String, context: InsertionContext?) -> String {
         guard let context = context else {
-            return text + " "
+            return text
         }
 
         var formattedText = text
-        formattedText = applySmartCapitalization(formattedText, context: context)
         formattedText = applySmartSpacing(formattedText, context: context)
 
         return formattedText
@@ -43,7 +42,7 @@ class TextInsertionFormatter {
     private static func applySmartSpacing(_ text: String, context: InsertionContext) -> String {
         var result = text
 
-        if shouldAddSpaceBefore(context: context) {
+        if shouldAddSpaceBefore(context: context), text.first?.isPunctuation != true {
             result = " " + result
         }
 
@@ -51,8 +50,6 @@ class TextInsertionFormatter {
             if !charAfter.isWhitespace && !charAfter.isPunctuation && !(result.last?.isWhitespace ?? false) {
                 result = result + " "
             }
-        } else {
-            result = result + " "
         }
 
         return result
@@ -85,44 +82,4 @@ class TextInsertionFormatter {
         return false
     }
 
-    private static func applySmartCapitalization(_ text: String, context: InsertionContext) -> String {
-        guard !text.isEmpty else { return text }
-
-        let shouldCapitalize = shouldCapitalizeFirstLetter(context: context)
-
-        if shouldCapitalize {
-            return text.prefix(1).uppercased() + text.dropFirst()
-        } else {
-            let firstWord = text.prefix(while: { !$0.isWhitespace && !$0.isPunctuation })
-            let isAcronymOrProper = firstWord.allSatisfy { $0.isUppercase || !$0.isLetter }
-
-            if !isAcronymOrProper {
-                return text.prefix(1).lowercased() + text.dropFirst()
-            }
-        }
-
-        return text
-    }
-
-    private static func shouldCapitalizeFirstLetter(context: InsertionContext) -> Bool {
-        // At the beginning of text
-        if context.textBefore.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return true
-        }
-
-        let trimmedBefore = context.textBefore.trimmingCharacters(in: .whitespaces)
-
-        if trimmedBefore.isEmpty {
-            return true
-        }
-
-        // After sentence-ending punctuation or newline
-        if let lastChar = trimmedBefore.last {
-            if lastChar == "." || lastChar == "!" || lastChar == "?" || lastChar == "\n" {
-                return true
-            }
-        }
-
-        return false
-    }
 }

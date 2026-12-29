@@ -1,0 +1,850 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		01CB8D53AAB3330C822FFD16 /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = C71A12E830D6C5F20047E4EF /* Log.swift */; };
+		03482B1BC1F93151351920DC /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F3989766F635C4C56BEA287 /* Foundation.framework */; };
+		0E0D37A22A407FFA1C273429 /* WhisperActivity.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 01859DE7CFF9452AAE14E603 /* WhisperActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		1120F58BE9727B84F9AB40A7 /* HallucinationFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37A4D319D41D2D1490D2D650 /* HallucinationFilter.swift */; };
+		168C5FB65108E58C317D5600 /* AddressFormTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07956457FBF18C6E5AFFE20E /* AddressFormTests.swift */; };
+		29E03FD66653C39AAECE890B /* WhisperLocalApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C04E83B1BEAFB0C81D77818 /* WhisperLocalApp.swift */; };
+		2D42ED616B0FF263D8EAF4FB /* AudioRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AF53C8FB54916A1AEF4C79A /* AudioRecorder.swift */; };
+		2D6D49E0C0FAC72B697E359A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F3989766F635C4C56BEA287 /* Foundation.framework */; };
+		2D91EAE04EFFF94C76B6E189 /* RecordingAudioSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70EB7C0FA52100CF68B2BA1C /* RecordingAudioSession.swift */; };
+		336559032FC9F19F21F8A92C /* SpeechGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AA48494A9D25F5C8D9B5CDE /* SpeechGateTests.swift */; };
+		379D2D94EC5324E76FE2964A /* VivaDictaLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB0BF09CED151FBCC71B0521 /* VivaDictaLiveActivity.swift */; };
+		3A1499C9C94A847D419E893E /* KeyboardViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB859E01431C652D6DABA6C5 /* KeyboardViewController.swift */; };
+		3AD157847DB5600B0878EFFC /* ModelStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CF19F47C2CED2ECC3E2C416 /* ModelStore.swift */; };
+		4C18D3B1E80F63EEFFD3EC06 /* WhisperKeyboard.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F31CC7E8460FE50ADB8BAB07 /* WhisperKeyboard.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		6B5A695F85B796CE55414189 /* HandoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11E56444F46ACBF316AAED0B /* HandoffTests.swift */; };
+		70481C81F3979A00F81D734B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F3989766F635C4C56BEA287 /* Foundation.framework */; };
+		70D5BB3D2AEE276DD3730669 /* RecordingActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1772C728A6A5119894A44859 /* RecordingActivityTests.swift */; };
+		744BDBD1922F1C034FE8FFF4 /* Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CDF9C89DB526FB5D6AEBDF /* Activity.swift */; };
+		79818B4EA01841B7DE6E783F /* RecordingActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79299001597869B37FDC2483 /* RecordingActivity.swift */; };
+		7F196EAB71FBB8AF0422E143 /* SpeechGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CC5C9932917C23D069C7C6A /* SpeechGate.swift */; };
+		836754CB035F8CAB24132823 /* LLMPostProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = F610B6CE9C6668CC0B94705B /* LLMPostProcessor.swift */; };
+		8655018836D6CBCA61C49BB7 /* AppGroupCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49692171308B908CE991AAB /* AppGroupCoordinator.swift */; };
+		8E0331B2D4005181ED3B0EBD /* AppGroupCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A49692171308B908CE991AAB /* AppGroupCoordinator.swift */; };
+		A900E0A7FAF7DAE2C0163E7C /* HallucinationFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 702BC37584863F5F3E3ABD5C /* HallucinationFilterTests.swift */; };
+		AFDE6BC74D2E51FDC157FE5F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E5D803BD067F91BBEBB200DF /* Assets.xcassets */; };
+		C6BC4BAF5E10A4B830BB7AB8 /* Dictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E9D18BCE2E02E47B5EA92E9 /* Dictation.swift */; };
+		CD314C78166FF21EBB4D2ACC /* AudioTrimming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3107B3DC978284790619CE /* AudioTrimming.swift */; };
+		CF215F149BF6B4BAE87F4660 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F3989766F635C4C56BEA287 /* Foundation.framework */; };
+		D2746DCC6F0BF878C6C0CBA2 /* TextInsertionFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49541D3C3AF302155D0EC37E /* TextInsertionFormatter.swift */; };
+		D27CA210502FC8CAD23EBED7 /* Transcribing.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECCF41671ADF5315C3B5C60C /* Transcribing.swift */; };
+		D31EC5A2D6A51B3BDD080ADE /* LLMPostProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4E65DA9DC480531D15E8FEF /* LLMPostProcessorTests.swift */; };
+		D445D436EA7B2A9FC496DA11 /* AddressForm.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA6E5CBE7C44F252C2EF3C6 /* AddressForm.swift */; };
+		E98239E5F9959460FF594CD4 /* WhisperEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B7A292F486743CD4D6B93E /* WhisperEngine.swift */; };
+		EACE741E838A08C5E1CED9AA /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED811343031FE6D1D7A18F44 /* Shortcuts.swift */; };
+		F459D8083899D14C67DF7ED4 /* TextInsertionFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49541D3C3AF302155D0EC37E /* TextInsertionFormatter.swift */; };
+		F4EC3B0A8C83B7E17E232B3E /* GermanLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C593E3473666DD1060E54CA /* GermanLayout.swift */; };
+		F95096DD91BE507F4EBC2F22 /* Activity.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CDF9C89DB526FB5D6AEBDF /* Activity.swift */; };
+		F958275D8DBAB0725785D03F /* WhisperKit in Frameworks */ = {isa = PBXBuildFile; productRef = A1E6A39957FE526DF701AA0F /* WhisperKit */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		2E0079EE47372A0BD6012B0A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9F4B8F244B8A326767D3E7A1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 43B2A78F6ECCDEC137F55E4D;
+			remoteInfo = WhisperLocal;
+		};
+		3151935487FEDBCA3C256832 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9F4B8F244B8A326767D3E7A1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1F5CF3C9935CB1BFF5B00051;
+			remoteInfo = WhisperKeyboard;
+		};
+		CD0127C05BFE99D5F0206DCE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 9F4B8F244B8A326767D3E7A1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BD277C7EE959C1848068C426;
+			remoteInfo = WhisperActivity;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		7DC3ADC29F9D905B714EFFB2 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4C18D3B1E80F63EEFFD3EC06 /* WhisperKeyboard.appex in Embed App Extensions */,
+				0E0D37A22A407FFA1C273429 /* WhisperActivity.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		01859DE7CFF9452AAE14E603 /* WhisperActivity.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WhisperActivity.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		07956457FBF18C6E5AFFE20E /* AddressFormTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AddressFormTests.swift; path = Tests/AddressFormTests.swift; sourceTree = "<group>"; };
+		11E56444F46ACBF316AAED0B /* HandoffTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HandoffTests.swift; path = Tests/HandoffTests.swift; sourceTree = "<group>"; };
+		1772C728A6A5119894A44859 /* RecordingActivityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RecordingActivityTests.swift; path = Tests/RecordingActivityTests.swift; sourceTree = "<group>"; };
+		1F3989766F635C4C56BEA287 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS18.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
+		37A4D319D41D2D1490D2D650 /* HallucinationFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HallucinationFilter.swift; path = App/Core/HallucinationFilter.swift; sourceTree = "<group>"; };
+		3AF53C8FB54916A1AEF4C79A /* AudioRecorder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AudioRecorder.swift; path = App/AudioRecorder.swift; sourceTree = "<group>"; };
+		3E9D18BCE2E02E47B5EA92E9 /* Dictation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Dictation.swift; path = App/Dictation.swift; sourceTree = "<group>"; };
+		49541D3C3AF302155D0EC37E /* TextInsertionFormatter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TextInsertionFormatter.swift; path = VivaDictaKeyboard/TextInsertionFormatter.swift; sourceTree = "<group>"; };
+		4C593E3473666DD1060E54CA /* GermanLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GermanLayout.swift; path = VivaDictaKeyboard/GermanLayout.swift; sourceTree = "<group>"; };
+		5CC5C9932917C23D069C7C6A /* SpeechGate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpeechGate.swift; path = App/Core/SpeechGate.swift; sourceTree = "<group>"; };
+		702BC37584863F5F3E3ABD5C /* HallucinationFilterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HallucinationFilterTests.swift; path = Tests/HallucinationFilterTests.swift; sourceTree = "<group>"; };
+		70EB7C0FA52100CF68B2BA1C /* RecordingAudioSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RecordingAudioSession.swift; path = App/RecordingAudioSession.swift; sourceTree = "<group>"; };
+		78B7A292F486743CD4D6B93E /* WhisperEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WhisperEngine.swift; path = App/Core/WhisperEngine.swift; sourceTree = "<group>"; };
+		79299001597869B37FDC2483 /* RecordingActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RecordingActivity.swift; path = App/Core/RecordingActivity.swift; sourceTree = "<group>"; };
+		7C04E83B1BEAFB0C81D77818 /* WhisperLocalApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WhisperLocalApp.swift; path = App/WhisperLocalApp.swift; sourceTree = "<group>"; };
+		7D3107B3DC978284790619CE /* AudioTrimming.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AudioTrimming.swift; path = App/Core/AudioTrimming.swift; sourceTree = "<group>"; };
+		7E0562461A3B429FBD601C2F /* WhisperLocal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WhisperLocal.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9AA48494A9D25F5C8D9B5CDE /* SpeechGateTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpeechGateTests.swift; path = Tests/SpeechGateTests.swift; sourceTree = "<group>"; };
+		9CF19F47C2CED2ECC3E2C416 /* ModelStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ModelStore.swift; path = App/Core/ModelStore.swift; sourceTree = "<group>"; };
+		9FA6E5CBE7C44F252C2EF3C6 /* AddressForm.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AddressForm.swift; path = App/Core/AddressForm.swift; sourceTree = "<group>"; };
+		A1662CEB1F71A25FA90DDDF9 /* WhisperLocalTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WhisperLocalTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A49692171308B908CE991AAB /* AppGroupCoordinator.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppGroupCoordinator.swift; path = Shared/AppGroupCoordinator.swift; sourceTree = "<group>"; };
+		B4E65DA9DC480531D15E8FEF /* LLMPostProcessorTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LLMPostProcessorTests.swift; path = Tests/LLMPostProcessorTests.swift; sourceTree = "<group>"; };
+		C3CDF9C89DB526FB5D6AEBDF /* Activity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Activity.swift; path = Shared/Activity.swift; sourceTree = "<group>"; };
+		C71A12E830D6C5F20047E4EF /* Log.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Log.swift; path = App/Core/Log.swift; sourceTree = "<group>"; };
+		DB859E01431C652D6DABA6C5 /* KeyboardViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = KeyboardViewController.swift; path = VivaDictaKeyboard/KeyboardViewController.swift; sourceTree = "<group>"; };
+		E5D803BD067F91BBEBB200DF /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = App/Assets.xcassets; sourceTree = "<group>"; };
+		EB0BF09CED151FBCC71B0521 /* VivaDictaLiveActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = VivaDictaLiveActivity.swift; path = VivaDictaWidget/VivaDictaLiveActivity.swift; sourceTree = "<group>"; };
+		ECCF41671ADF5315C3B5C60C /* Transcribing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Transcribing.swift; path = App/Core/Transcribing.swift; sourceTree = "<group>"; };
+		ED811343031FE6D1D7A18F44 /* Shortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Shortcuts.swift; path = App/Shortcuts.swift; sourceTree = "<group>"; };
+		F31CC7E8460FE50ADB8BAB07 /* WhisperKeyboard.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WhisperKeyboard.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		F610B6CE9C6668CC0B94705B /* LLMPostProcessor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = LLMPostProcessor.swift; path = App/Core/LLMPostProcessor.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		3F25C52A9F5873C2023C445D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				03482B1BC1F93151351920DC /* Foundation.framework in Frameworks */,
+				F958275D8DBAB0725785D03F /* WhisperKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8FC220AECF4C63A8867FAEED /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				70481C81F3979A00F81D734B /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C3FDF3392704DCEA121EC4A3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2D6D49E0C0FAC72B697E359A /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E2A06F0B7674A316932C6622 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CF215F149BF6B4BAE87F4660 /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		040AFC820B0BB3EDE7BE9DBA /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				1F3989766F635C4C56BEA287 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		349158AD4162DCAEFE53CF98 = {
+			isa = PBXGroup;
+			children = (
+				BD66EC1D60EE1BDD52A989EE /* Products */,
+				382C7161A4D7D602BAA1DADE /* Frameworks */,
+				3AF53C8FB54916A1AEF4C79A /* AudioRecorder.swift */,
+				9FA6E5CBE7C44F252C2EF3C6 /* AddressForm.swift */,
+				7D3107B3DC978284790619CE /* AudioTrimming.swift */,
+				37A4D319D41D2D1490D2D650 /* HallucinationFilter.swift */,
+				F610B6CE9C6668CC0B94705B /* LLMPostProcessor.swift */,
+				C71A12E830D6C5F20047E4EF /* Log.swift */,
+				9CF19F47C2CED2ECC3E2C416 /* ModelStore.swift */,
+				79299001597869B37FDC2483 /* RecordingActivity.swift */,
+				5CC5C9932917C23D069C7C6A /* SpeechGate.swift */,
+				ECCF41671ADF5315C3B5C60C /* Transcribing.swift */,
+				78B7A292F486743CD4D6B93E /* WhisperEngine.swift */,
+				3E9D18BCE2E02E47B5EA92E9 /* Dictation.swift */,
+				70EB7C0FA52100CF68B2BA1C /* RecordingAudioSession.swift */,
+				ED811343031FE6D1D7A18F44 /* Shortcuts.swift */,
+				7C04E83B1BEAFB0C81D77818 /* WhisperLocalApp.swift */,
+				C3CDF9C89DB526FB5D6AEBDF /* Activity.swift */,
+				A49692171308B908CE991AAB /* AppGroupCoordinator.swift */,
+				49541D3C3AF302155D0EC37E /* TextInsertionFormatter.swift */,
+				4C593E3473666DD1060E54CA /* GermanLayout.swift */,
+				DB859E01431C652D6DABA6C5 /* KeyboardViewController.swift */,
+				EB0BF09CED151FBCC71B0521 /* VivaDictaLiveActivity.swift */,
+				E5D803BD067F91BBEBB200DF /* Assets.xcassets */,
+				07956457FBF18C6E5AFFE20E /* AddressFormTests.swift */,
+				702BC37584863F5F3E3ABD5C /* HallucinationFilterTests.swift */,
+				11E56444F46ACBF316AAED0B /* HandoffTests.swift */,
+				B4E65DA9DC480531D15E8FEF /* LLMPostProcessorTests.swift */,
+				1772C728A6A5119894A44859 /* RecordingActivityTests.swift */,
+				9AA48494A9D25F5C8D9B5CDE /* SpeechGateTests.swift */,
+			);
+			sourceTree = "<group>";
+		};
+		382C7161A4D7D602BAA1DADE /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				040AFC820B0BB3EDE7BE9DBA /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		BD66EC1D60EE1BDD52A989EE /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7E0562461A3B429FBD601C2F /* WhisperLocal.app */,
+				F31CC7E8460FE50ADB8BAB07 /* WhisperKeyboard.appex */,
+				01859DE7CFF9452AAE14E603 /* WhisperActivity.appex */,
+				A1662CEB1F71A25FA90DDDF9 /* WhisperLocalTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1F5CF3C9935CB1BFF5B00051 /* WhisperKeyboard */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1B58D9036BE9ECA0004F0C73 /* Build configuration list for PBXNativeTarget "WhisperKeyboard" */;
+			buildPhases = (
+				84AEB9296FC7FD1511046E6A /* Sources */,
+				C3FDF3392704DCEA121EC4A3 /* Frameworks */,
+				CC46AC0664AF06E436F56075 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WhisperKeyboard;
+			productName = WhisperKeyboard;
+			productReference = F31CC7E8460FE50ADB8BAB07 /* WhisperKeyboard.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		43B2A78F6ECCDEC137F55E4D /* WhisperLocal */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E1EA058FAED7ED3B61044E66 /* Build configuration list for PBXNativeTarget "WhisperLocal" */;
+			buildPhases = (
+				BF57A0EDBBF85A1298E40C56 /* Sources */,
+				3F25C52A9F5873C2023C445D /* Frameworks */,
+				76B1BF25A6CA5641C16CDFD0 /* Resources */,
+				7DC3ADC29F9D905B714EFFB2 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2EA0E9975B02C04692FB98DA /* PBXTargetDependency */,
+				C9AB5A640660E26514C2C0C0 /* PBXTargetDependency */,
+			);
+			name = WhisperLocal;
+			packageProductDependencies = (
+				A1E6A39957FE526DF701AA0F /* WhisperKit */,
+			);
+			productName = WhisperLocal;
+			productReference = 7E0562461A3B429FBD601C2F /* WhisperLocal.app */;
+			productType = "com.apple.product-type.application";
+		};
+		63438A42BDE19C67098693B9 /* WhisperLocalTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CF50983A6588C7B83F8A4AA4 /* Build configuration list for PBXNativeTarget "WhisperLocalTests" */;
+			buildPhases = (
+				6440B7E4F1DA37E4FC203BA6 /* Sources */,
+				E2A06F0B7674A316932C6622 /* Frameworks */,
+				69B68D768C2274F25E7FFCCE /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				89A2F480A5288A676AD434B2 /* PBXTargetDependency */,
+			);
+			name = WhisperLocalTests;
+			productName = WhisperLocalTests;
+			productReference = A1662CEB1F71A25FA90DDDF9 /* WhisperLocalTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		BD277C7EE959C1848068C426 /* WhisperActivity */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 10541CFDD218C1432B5918BA /* Build configuration list for PBXNativeTarget "WhisperActivity" */;
+			buildPhases = (
+				B41CBB1B99F8D73AAE6B1213 /* Sources */,
+				8FC220AECF4C63A8867FAEED /* Frameworks */,
+				22D8ECDC89FD344B4E6594E7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WhisperActivity;
+			productName = WhisperActivity;
+			productReference = 01859DE7CFF9452AAE14E603 /* WhisperActivity.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		9F4B8F244B8A326767D3E7A1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 6763469415AF0DB4D03A22CB /* Build configuration list for PBXProject "WhisperLocal" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 349158AD4162DCAEFE53CF98;
+			minimizedProjectReferenceProxies = 0;
+			packageReferences = (
+				8F86AB895ED3D8F04510EEAB /* XCRemoteSwiftPackageReference "argmax-oss-swift" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BD66EC1D60EE1BDD52A989EE /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				43B2A78F6ECCDEC137F55E4D /* WhisperLocal */,
+				1F5CF3C9935CB1BFF5B00051 /* WhisperKeyboard */,
+				BD277C7EE959C1848068C426 /* WhisperActivity */,
+				63438A42BDE19C67098693B9 /* WhisperLocalTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		22D8ECDC89FD344B4E6594E7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		69B68D768C2274F25E7FFCCE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		76B1BF25A6CA5641C16CDFD0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AFDE6BC74D2E51FDC157FE5F /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC46AC0664AF06E436F56075 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6440B7E4F1DA37E4FC203BA6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				168C5FB65108E58C317D5600 /* AddressFormTests.swift in Sources */,
+				A900E0A7FAF7DAE2C0163E7C /* HallucinationFilterTests.swift in Sources */,
+				6B5A695F85B796CE55414189 /* HandoffTests.swift in Sources */,
+				D31EC5A2D6A51B3BDD080ADE /* LLMPostProcessorTests.swift in Sources */,
+				70D5BB3D2AEE276DD3730669 /* RecordingActivityTests.swift in Sources */,
+				336559032FC9F19F21F8A92C /* SpeechGateTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		84AEB9296FC7FD1511046E6A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F4EC3B0A8C83B7E17E232B3E /* GermanLayout.swift in Sources */,
+				3A1499C9C94A847D419E893E /* KeyboardViewController.swift in Sources */,
+				F459D8083899D14C67DF7ED4 /* TextInsertionFormatter.swift in Sources */,
+				8655018836D6CBCA61C49BB7 /* AppGroupCoordinator.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B41CBB1B99F8D73AAE6B1213 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				379D2D94EC5324E76FE2964A /* VivaDictaLiveActivity.swift in Sources */,
+				744BDBD1922F1C034FE8FFF4 /* Activity.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BF57A0EDBBF85A1298E40C56 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2D42ED616B0FF263D8EAF4FB /* AudioRecorder.swift in Sources */,
+				D445D436EA7B2A9FC496DA11 /* AddressForm.swift in Sources */,
+				CD314C78166FF21EBB4D2ACC /* AudioTrimming.swift in Sources */,
+				1120F58BE9727B84F9AB40A7 /* HallucinationFilter.swift in Sources */,
+				836754CB035F8CAB24132823 /* LLMPostProcessor.swift in Sources */,
+				01CB8D53AAB3330C822FFD16 /* Log.swift in Sources */,
+				3AD157847DB5600B0878EFFC /* ModelStore.swift in Sources */,
+				79818B4EA01841B7DE6E783F /* RecordingActivity.swift in Sources */,
+				7F196EAB71FBB8AF0422E143 /* SpeechGate.swift in Sources */,
+				D27CA210502FC8CAD23EBED7 /* Transcribing.swift in Sources */,
+				E98239E5F9959460FF594CD4 /* WhisperEngine.swift in Sources */,
+				C6BC4BAF5E10A4B830BB7AB8 /* Dictation.swift in Sources */,
+				2D91EAE04EFFF94C76B6E189 /* RecordingAudioSession.swift in Sources */,
+				EACE741E838A08C5E1CED9AA /* Shortcuts.swift in Sources */,
+				29E03FD66653C39AAECE890B /* WhisperLocalApp.swift in Sources */,
+				F95096DD91BE507F4EBC2F22 /* Activity.swift in Sources */,
+				8E0331B2D4005181ED3B0EBD /* AppGroupCoordinator.swift in Sources */,
+				D2746DCC6F0BF878C6C0CBA2 /* TextInsertionFormatter.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		2EA0E9975B02C04692FB98DA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WhisperKeyboard;
+			target = 1F5CF3C9935CB1BFF5B00051 /* WhisperKeyboard */;
+			targetProxy = 3151935487FEDBCA3C256832 /* PBXContainerItemProxy */;
+		};
+		89A2F480A5288A676AD434B2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WhisperLocal;
+			target = 43B2A78F6ECCDEC137F55E4D /* WhisperLocal */;
+			targetProxy = 2E0079EE47372A0BD6012B0A /* PBXContainerItemProxy */;
+		};
+		C9AB5A640660E26514C2C0C0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WhisperActivity;
+			target = BD277C7EE959C1848068C426 /* WhisperActivity */;
+			targetProxy = CD0127C05BFE99D5F0206DCE /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0C761FF71E61921B915EF42E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = App/Shared.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MAIN_APP";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		201B38726CC915020842980E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = VivaDictaKeyboard/Shared.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = VivaDictaKeyboard/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Keyboard";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		372D1DEFEF4CE1FEEE6E0B87 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				BASE_ID = io.github.kaspizzo.WhisperLocalIOS;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		3A3A7E20D9325E8D6807A644 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WhisperLocal.app/WhisperLocal";
+			};
+			name = Debug;
+		};
+		3FFDA9164B36E928A44BCCB7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				BASE_ID = io.github.kaspizzo.WhisperLocalIOS;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		790245C36303ACDA9DB685BE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/WhisperLocal.app/WhisperLocal";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		94BD169292B4F6978C3A92DB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = VivaDictaWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Activity";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		9EED2BC4838827719C40BC97 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = App/Shared.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) MAIN_APP";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A7814AFF7C36C56262DE6EFE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = VivaDictaWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Activity";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		ACDE807786B1FC065971D9F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = VivaDictaKeyboard/Shared.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = VivaDictaKeyboard/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Keyboard";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		10541CFDD218C1432B5918BA /* Build configuration list for PBXNativeTarget "WhisperActivity" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				94BD169292B4F6978C3A92DB /* Release */,
+				A7814AFF7C36C56262DE6EFE /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1B58D9036BE9ECA0004F0C73 /* Build configuration list for PBXNativeTarget "WhisperKeyboard" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				201B38726CC915020842980E /* Release */,
+				ACDE807786B1FC065971D9F1 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6763469415AF0DB4D03A22CB /* Build configuration list for PBXProject "WhisperLocal" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				372D1DEFEF4CE1FEEE6E0B87 /* Debug */,
+				3FFDA9164B36E928A44BCCB7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CF50983A6588C7B83F8A4AA4 /* Build configuration list for PBXNativeTarget "WhisperLocalTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				790245C36303ACDA9DB685BE /* Release */,
+				3A3A7E20D9325E8D6807A644 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E1EA058FAED7ED3B61044E66 /* Build configuration list for PBXNativeTarget "WhisperLocal" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9EED2BC4838827719C40BC97 /* Release */,
+				0C761FF71E61921B915EF42E /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		8F86AB895ED3D8F04510EEAB /* XCRemoteSwiftPackageReference "argmax-oss-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/argmaxinc/argmax-oss-swift.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.1.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A1E6A39957FE526DF701AA0F /* WhisperKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 8F86AB895ED3D8F04510EEAB /* XCRemoteSwiftPackageReference "argmax-oss-swift" */;
+			productName = WhisperKit;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 9F4B8F244B8A326767D3E7A1 /* Project object */;
+}

@@ -1,105 +1,44 @@
-//
-//  VivaDictaLiveActivity.swift
-//  VivaDictaWidget
-//
-//  Created by Anton Novoselov on 2025.10.02
-//
-
+// Adapted from VivaDictaLiveActivity by Anton Novoselov.
 import ActivityKit
-import WidgetKit
 import SwiftUI
-import AppIntents
+import WidgetKit
 
-struct VivaDictaLiveActivity: Widget {
+@main
+struct WhisperLocalActivity: Widget {
     var body: some WidgetConfiguration {
-        ActivityConfiguration(for: VivaDictaLiveActivityAttributes.self) { context in
-            // Lock screen/banner UI goes here
-            
-                VStack {
-                    Spacer()
-                    
-                    HStack {
-                        
-                        Text("VivaDicta")
-                            .foregroundStyle(.primary)
-                            .font(.system(size: 20, weight: .semibold))
-                            .padding(.leading, 24)
-                        
-                        Spacer()
-                        
-                        Button(intent: ToggleSessionIntent(isSessionActive: false)) {
-                            Image(systemName: "power.circle.fill")
-                                .font(.system(size: 40))
-                                .foregroundStyle(.orange)
-                        }
-                        .buttonStyle(.plain)
-                        .padding(.trailing, 24)
-                    }
-                    
-                    Spacer()
-                }
-                .activityBackgroundTint(.clear)
-                
-            
-
+        ActivityConfiguration(for: RecordingAttributes.self) { context in
+            HStack {
+                Label("WhisperLocal", systemImage: "waveform").bold()
+                Text(context.state.start, style: .timer).monospacedDigit()
+                StopButton(token: context.attributes.token)
+            }.padding()
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Spacer()
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("VivaDicta")
-                            .foregroundStyle(.primary)
-                            .font(.system(size: 20, weight: .semibold))
-                        Text(context.state.state.statusText)
-                            .foregroundStyle(.secondary)
-                            .font(.system(size: 16, weight: .regular))
-                    }
-                    .padding(.leading, 12)
-                    
-                    Spacer()
+                    Label("Diktat", systemImage: "waveform").foregroundStyle(.orange)
                 }
-                
                 DynamicIslandExpandedRegion(.trailing) {
-                    Spacer()
-                    
-                    // Note: symbolEffect() is not supported in Live Activities
-                    Group {
-                        if context.state.state == .idle {
-                            Button(intent: ToggleSessionIntent(isSessionActive: false)) {
-                                Image(systemName: context.state.state.iconName)
-                                    .font(.system(size: 40))
-                                    .foregroundStyle(context.state.state.iconColor == "orange" ? .orange : .blue)
-                            }
-                            .buttonStyle(.plain)
-                        } else {
-                            Image(systemName: context.state.state.iconName)
-                                .font(.system(size: 40))
-                                .foregroundStyle(context.state.state.iconColor == "orange" ? .orange : .blue)
-                        }
-                    }
-                    .padding(.trailing, 12)
-                    
-                    Spacer()
+                    StopButton(token: context.attributes.token)
                 }
-                
+                DynamicIslandExpandedRegion(.center) {
+                    Text(context.state.start, style: .timer).monospacedDigit()
+                }
             } compactLeading: {
-                EmptyView()
+                Image(systemName: "waveform").foregroundStyle(.orange)
             } compactTrailing: {
-                Image(systemName: context.state.state.iconName)
-                    .foregroundStyle(context.state.state.iconColor == "orange" ? .orange : .blue)
+                Text(context.state.start, style: .timer).monospacedDigit().frame(maxWidth: 50)
             } minimal: {
-                Image(systemName: context.state.state.iconName)
-                    .foregroundStyle(context.state.state.iconColor == "orange" ? .orange : .blue)
+                Image(systemName: "mic.fill").foregroundStyle(.orange)
             }
         }
     }
 }
 
-#Preview("Notification", as: .content, using: VivaDictaLiveActivityAttributes.preview) {
-   VivaDictaLiveActivity()
-} contentStates: {
-    VivaDictaLiveActivityAttributes.ContentState.idle
-    VivaDictaLiveActivityAttributes.ContentState.recording
-    VivaDictaLiveActivityAttributes.ContentState.transcribing
-    VivaDictaLiveActivityAttributes.ContentState.enhancing
+private struct StopButton: View {
+    let token: String
+    var body: some View {
+        Button(intent: StopRecording(token)) {
+            Label("Stopp", systemImage: "stop.fill")
+        }.buttonStyle(.borderedProminent).tint(.orange)
+    }
 }
