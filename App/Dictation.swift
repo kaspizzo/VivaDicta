@@ -34,6 +34,7 @@ final class Dictation {
     }
     var installed = UserDefaults.standard.bool(forKey: "prepared")
     private var ready = false
+    private let diagnostics = DictationDiagnostics()
     private let recorder = AudioRecorder()
     private let engine = WhisperEngine(modelStore: ModelStore())
     private let group = AppGroupCoordinator()
@@ -42,7 +43,7 @@ final class Dictation {
     private var confirmation: Task<Void, Never>?
     private var cancelStart = false
     private var automaticStop: ContinuousClock.Instant?
-    enum StopSource: String { case app, shortcut, keyboard, island, automatic, interruption }
+    enum StopSource: String, Codable { case app, shortcut, keyboard, island, automatic, interruption }
     enum ShortcutAction: String { case start, stop, cancelStartup, wait }
 
     static func shortcutAction(phase: Phase, sinceAutomaticStop: Duration?) -> ShortcutAction {
@@ -69,7 +70,7 @@ final class Dictation {
     private var speechPreview: Task<Void, Never>?
     private var displayPreview: Task<Void, Never>?
     private var lastLocalUpdate: ContinuousClock.Instant?
-    private var previewSource = "none"
+    private var previewSource: DictationDiagnostics.Preview = .none
     private var firstPreviewMS = -1
     private var expiry: Task<Void, Never>?
     private var began = ContinuousClock.now
@@ -133,7 +134,7 @@ final class Dictation {
             }
             guard take == id, UIApplication.shared.applicationState == .active else { return }
             if copyActivityID != nil, url == RecordingAttributes.copyURL(token: id.uuidString) {
-                await copyResult()
+                await copyResult(route: .link)
             } else if phase == .idle || phase == .loading, text.isEmpty,
                 let saved = Self.recoverResult(for: url, from: group)
             {
@@ -143,8 +144,7 @@ final class Dictation {
                 text = saved.text
                 raw = saved.text
                 expireSoon(until: saved.expires)
-                let confirmed = await DictationClipboard.copy(saved.text)
-                UserDefaults.standard.set(confirmed, forKey: "lastCopyConfirmed")
+                let confirmed = await copyText(saved.text, take: saved.id, route: .link)
                 guard id == saved.id, deadline == saved.expires else { return }
                 copied = confirmed
                 status = confirmed ? "Kopiert · 60 Sekunden" : "Kopie nicht bestätigt"
@@ -238,17 +238,24 @@ final class Dictation {
     ) async {
         let shortcut = bringForward != nil
         guard phase == .idle else { return }
+        let take = UUID()
+        diagnostics.begin(take, origin: shortcut ? .shortcut : (fromKeyboard ? .keyboard : .app))
         guard installed else {
+            diagnostics.update(take) { $0.status = .missingModel }
             status = "Bitte zuerst das Modell in WhisperLocal laden."
             return
         }
         if shortcut && AVAudioApplication.shared.recordPermission != .granted {
+            diagnostics.update(take) { $0.status = .permissionDenied }
             status = "Bitte gib das Mikrofon zuerst in WhisperLocal frei."
             return
         }
         if !ready && !shortcut && !fromKeyboard {
             await setup()
-            guard ready, phase == .idle, UIApplication.shared.applicationState == .active else { return }
+            guard ready, phase == .idle, UIApplication.shared.applicationState == .active else {
+                diagnostics.update(take) { $0.status = ready ? .cancelled : .missingModel }
+                return
+            }
         }
         phase = .starting
         cancelStart = false
@@ -257,18 +264,20 @@ final class Dictation {
             AVAudioApplication.shared.recordPermission == .granted
             ? true : await AVAudioApplication.requestRecordPermission()
         guard permitted else {
+            diagnostics.update(take) { $0.status = .permissionDenied }
             phase = .idle
             status = "Erlaube WhisperLocal den Mikrofonzugriff in den Einstellungen."
             return
         }
 
         guard !cancelStart else {
+            diagnostics.update(take) { $0.status = .cancelled }
             phase = .idle
             status = "Start abgebrochen"
             return
         }
         recordingMode = requested ?? mode
-        id = UUID()
+        id = take
         clear()
         seconds = 0
         status = "Mikrofon wird gestartet …"
@@ -284,16 +293,17 @@ final class Dictation {
                 ).id
             }
             if shortcut && activityID == nil {
+                diagnostics.update(take) { $0.status = .activityUnavailable }
                 phase = .idle
                 status = "Aktiviere Live-Aktivitäten oder starte in der App."
                 return
             }
-            UserDefaults.standard.removeObject(forKey: "lastStopSource")
             try await startMicrophone(bringForward: bringForward)
             if cancelStart {
                 _ = recorder.stop()
                 throw CancellationError()
             }
+            diagnostics.update(take) { $0.status = .recording }
             recordingStart = .now
             began = .now
             phase = .recording
@@ -314,19 +324,18 @@ final class Dictation {
             }
             await updateActivity(.recording)
         } catch let failure as MicrophoneFailure {
+            diagnostics.update(take) { $0.status = .startBlocked }
             await endActivity()
             fail(failure.message)
         } catch {
+            diagnostics.update(take) { $0.status = .cancelled }
             await endActivity()
             fail("Aufnahmestart abgebrochen. Du kannst direkt in WhisperLocal diktieren.")
         }
     }
 
     private func startMicrophone(bringForward: (@MainActor () async throws -> Bool)?) async throws {
-        var attempts: [String] = []
-        defer {
-            if bringForward != nil { UserDefaults.standard.set(attempts, forKey: "lastShortcutStart") }
-        }
+        let take = id
         try await MicrophoneStart.run(
             background: bringForward != nil && UIApplication.shared.applicationState != .active,
             session: .system,
@@ -334,7 +343,7 @@ final class Dictation {
                 guard !cancelStart else { throw CancellationError() }
                 try recorder.start(profile)
             },
-            report: { attempts.append($0) },
+            report: { attempt in diagnostics.update(take) { $0.attempts.append(attempt) } },
             bringForward: {
                 guard !cancelStart else { throw CancellationError() }
                 return try await bringForward?() ?? false
@@ -369,7 +378,7 @@ final class Dictation {
         }
         lastLocalUpdate = nil
         firstPreviewMS = -1
-        previewSource = "none"
+        previewSource = .none
         if let languageHint {
             speechPreview = Task {
                 defer { if id == currentID { speechPreview = nil } }
@@ -377,7 +386,7 @@ final class Dictation {
                     guard self.phase == .recording, self.id == currentID,
                         self.recorder.snapshot.activity.hasSpeech
                     else { return }
-                    self.acceptPreview(value, from: "local")
+                    self.acceptPreview(value, from: .local)
                 }
             }
         }
@@ -413,7 +422,7 @@ final class Dictation {
                 if let sample = try? await engine.preview(samples: recorder.preview(), language: languageHint),
                     !Task.isCancelled, phase == .recording, currentID == id, !hasRecentLocalPreview
                 {
-                    acceptPreview(sample, from: "whisper")
+                    acceptPreview(sample, from: .whisper)
                 }
             }
         }
@@ -424,10 +433,10 @@ final class Dictation {
         return lastLocalUpdate.duration(to: .now) < .seconds(3)
     }
 
-    private func acceptPreview(_ value: String, from source: String) {
+    private func acceptPreview(_ value: String, from source: DictationDiagnostics.Preview) {
         let cleaned = HallucinationFilter.strip(value.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !cleaned.isEmpty else { return }
-        if source == "local" { lastLocalUpdate = .now }
+        if source == .local { lastLocalUpdate = .now }
         if firstPreviewMS < 0 { firstPreviewMS = Self.elapsedMS(since: began) }
         previewSource = source
         text = cleaned
@@ -456,7 +465,12 @@ final class Dictation {
             }
         }
         let samples = recorder.stop()
-        UserDefaults.standard.set(cancel ? "discard" : source.rawValue, forKey: "lastStopSource")
+        let take = id
+        diagnostics.update(take) {
+            $0.stop = source
+            $0.status = cancel ? .discarded : .processing
+            $0.preview = previewSource
+        }
         level = 0
         if cancel {
             clear()
@@ -476,23 +490,23 @@ final class Dictation {
         }
         let stopped = ContinuousClock.now
         var durations: [String: Int] = ["preview": firstPreviewMS]
-        UserDefaults.standard.set(previewSource, forKey: "lastPreviewSource")
-        UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
+        diagnostics.update(take) { $0.milliseconds = durations }
         defer {
-            UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
+            diagnostics.update(take) { $0.milliseconds = durations }
         }
         do {
             // Stop the system timer before waiting for a slow or non-cooperative
             // Whisper preview. Still serialize final inference with the preview.
             await Self.announceStop(before: pending) { await updateActivity(.transcribing) }
             durations["wait"] = Self.elapsedMS(since: stopped)
-            UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
+            diagnostics.update(take) { $0.milliseconds = durations }
             let decodeStart = ContinuousClock.now
             let result = try await engine.transcribe(samples: samples, language: languageHint)
             durations["whisper"] = Self.elapsedMS(since: decodeStart)
-            UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
+            diagnostics.update(take) { $0.milliseconds = durations }
             raw = HallucinationFilter.strip(result)
             guard !raw.isEmpty else {
+                diagnostics.update(take) { $0.status = .noSpeech }
                 await endActivity(.failed)
                 fail("Keine Sprache erkannt.")
                 return
@@ -516,9 +530,11 @@ final class Dictation {
             }
             let expiration = Date.now.addingTimeInterval(60)
             publish(.result, expires: expiration)
-            copied = await DictationClipboard.copy(text)
-            UserDefaults.standard.set(copied, forKey: "lastCopyConfirmed")
-            UserDefaults.standard.set(sharedResult, forKey: "lastKeyboardHandoff")
+            diagnostics.update(take) {
+                $0.status = .result
+                $0.keyboardHandoff = sharedResult
+            }
+            copied = await copyText(text, take: take, route: .automatic)
             durations["result"] = Self.elapsedMS(since: stopped)
             if copied {
                 status += " · kopiert"
@@ -540,6 +556,7 @@ final class Dictation {
                 }
             }
         } catch {
+            diagnostics.update(take) { $0.status = .transcriptionFailed }
             await endActivity(.failed)
             fail("Transkription fehlgeschlagen. Bitte in der App erneut versuchen.")
         }
@@ -555,31 +572,37 @@ final class Dictation {
         text = raw
         publish(.result)
         expireSoon()
-        await copyResult()
+        await copyResult(route: .original)
+    }
+
+    private func copyText(_ value: String, take: UUID, route: DictationDiagnostics.CopyRoute) async -> Bool {
+        let context = DictationDiagnostics.Context.current
+        let confirmed = await DictationClipboard.copy(value)
+        diagnostics.recordCopy(take, route: route, context: context, confirmed: confirmed)
+        return confirmed
     }
 
     func copyFromIsland(token: String) async {
         guard copyActivityID != nil, id.uuidString == token else { return }
-        await copyResult(fromIsland: true)
+        await copyResult(route: .island)
     }
 
     private var copying = false
-    func copyResult(fromIsland: Bool = false) async {
+    func copyResult(route: DictationDiagnostics.CopyRoute = .manual) async {
         guard !copying, phase == .idle, let deadline, deadline > .now else { return }
         copying = true
         defer { copying = false }
         let take = id
         let content = text
-        let confirmed = await DictationClipboard.copy(content)
+        let confirmed = await copyText(content, take: take, route: route)
         guard id == take, phase == .idle, text == content, self.deadline == deadline else { return }
         copied = confirmed
-        UserDefaults.standard.set(confirmed, forKey: "lastCopyConfirmed")
         status = copied ? "Kopiert · 60 Sekunden" : "Kopie nicht bestätigt"
         guard let copyActivityID else { return }
         if confirmed {
             self.copyActivityID = nil
             await showCopied(copyActivityID)
-        } else if fromIsland {
+        } else if route == .island {
             await Self.send(
                 copyActivityID, state: .init(.openToCopy, expires: deadline), final: false, staleDate: deadline)
         }

@@ -7,27 +7,21 @@
     @MainActor struct RecordingAudioSession {
         let activate: @MainActor (Profile) throws -> Void
         let deactivate: @MainActor () -> Void
-        var preferInputOnly: @MainActor () throws -> Void = {}
-        static let system = RecordingAudioSession(
-            activate: configure, deactivate: release,
-            preferInputOnly: {
-                // Do not reactivate a session that already succeeded.
-                try setCategory(.retry, on: AVAudioSession.sharedInstance())
-            })
+        static let system = RecordingAudioSession(activate: configure, deactivate: release)
 
         enum Profile: String {
             case foreground, background, retry
 
-            // The input queue never needs playback, including when iOS rejected
-            // the first activation itself with cannotStartPlaying (!pla).
-            var category: AVAudioSession.Category { self == .retry ? .record : .playAndRecord }
+            // .record is nonmixable and iOS can reject its background activation
+            // with !int. Keep the session mixable even for an input-only queue.
+            var category: AVAudioSession.Category { .playAndRecord }
             var mode: AVAudioSession.Mode { self == .retry ? .measurement : .default }
 
             var options: AVAudioSession.CategoryOptions {
                 switch self {
                 case .foreground: [.allowBluetoothHFP, .bluetoothHighQualityRecording]
                 case .background: [.mixWithOthers, .allowBluetoothHFP]
-                case .retry: [.allowBluetoothHFP]
+                case .retry: [.mixWithOthers]
                 }
             }
         }
@@ -46,7 +40,11 @@
 
         private static func configure(_ profile: Profile) throws {
             let session = AVAudioSession.sharedInstance()
-            try setCategory(profile, on: session)
+            do {
+                try setCategory(profile, on: session)
+            } catch {
+                throw MicrophoneFailure(step: .configuration, code: (error as NSError).code)
+            }
             try session.setActive(true)
         }
 

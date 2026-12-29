@@ -33,6 +33,7 @@
 		A900E0A7FAF7DAE2C0163E7C /* HallucinationFilterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 702BC37584863F5F3E3ABD5C /* HallucinationFilterTests.swift */; };
 		AFDE6BC74D2E51FDC157FE5F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E5D803BD067F91BBEBB200DF /* Assets.xcassets */; };
 		C6BC4BAF5E10A4B830BB7AB8 /* Dictation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E9D18BCE2E02E47B5EA92E9 /* Dictation.swift */; };
+		E2DB1F20DDCC4F0BAB73AF63 /* DictationDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01171ACDA5CC442B8B8DD667 /* DictationDiagnostics.swift */; };
 		CD314C78166FF21EBB4D2ACC /* AudioTrimming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D3107B3DC978284790619CE /* AudioTrimming.swift */; };
 		CF215F149BF6B4BAE87F4660 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F3989766F635C4C56BEA287 /* Foundation.framework */; };
 		D2746DCC6F0BF878C6C0CBA2 /* TextInsertionFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49541D3C3AF302155D0EC37E /* TextInsertionFormatter.swift */; };
@@ -95,6 +96,7 @@
 		37A4D319D41D2D1490D2D650 /* HallucinationFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = HallucinationFilter.swift; path = App/Core/HallucinationFilter.swift; sourceTree = "<group>"; };
 		3AF53C8FB54916A1AEF4C79A /* AudioRecorder.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AudioRecorder.swift; path = App/AudioRecorder.swift; sourceTree = "<group>"; };
 		3E9D18BCE2E02E47B5EA92E9 /* Dictation.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Dictation.swift; path = App/Dictation.swift; sourceTree = "<group>"; };
+		01171ACDA5CC442B8B8DD667 /* DictationDiagnostics.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DictationDiagnostics.swift; path = App/DictationDiagnostics.swift; sourceTree = "<group>"; };
 		49541D3C3AF302155D0EC37E /* TextInsertionFormatter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = TextInsertionFormatter.swift; path = VivaDictaKeyboard/TextInsertionFormatter.swift; sourceTree = "<group>"; };
 		4C593E3473666DD1060E54CA /* GermanLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GermanLayout.swift; path = VivaDictaKeyboard/GermanLayout.swift; sourceTree = "<group>"; };
 		5CC5C9932917C23D069C7C6A /* SpeechGate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SpeechGate.swift; path = App/Core/SpeechGate.swift; sourceTree = "<group>"; };
@@ -184,6 +186,7 @@
 				ECCF41671ADF5315C3B5C60C /* Transcribing.swift */,
 				78B7A292F486743CD4D6B93E /* WhisperEngine.swift */,
 				3E9D18BCE2E02E47B5EA92E9 /* Dictation.swift */,
+				01171ACDA5CC442B8B8DD667 /* DictationDiagnostics.swift */,
 				70EB7C0FA52100CF68B2BA1C /* RecordingAudioSession.swift */,
 				ED811343031FE6D1D7A18F44 /* Shortcuts.swift */,
 				7C04E83B1BEAFB0C81D77818 /* WhisperLocalApp.swift */,
@@ -417,6 +420,7 @@
 				D27CA210502FC8CAD23EBED7 /* Transcribing.swift in Sources */,
 				E98239E5F9959460FF594CD4 /* WhisperEngine.swift in Sources */,
 				C6BC4BAF5E10A4B830BB7AB8 /* Dictation.swift in Sources */,
+				E2DB1F20DDCC4F0BAB73AF63 /* DictationDiagnostics.swift in Sources */,
 				2D91EAE04EFFF94C76B6E189 /* RecordingAudioSession.swift in Sources */,
 				EACE741E838A08C5E1CED9AA /* Shortcuts.swift in Sources */,
 				29E03FD66653C39AAECE890B /* WhisperLocalApp.swift in Sources */,
@@ -457,13 +461,13 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = App/Shared.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.11;
+				MARKETING_VERSION = 0.1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -483,13 +487,13 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = VivaDictaKeyboard/Shared.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = VivaDictaKeyboard/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.1.11;
+				MARKETING_VERSION = 0.1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Keyboard";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -574,11 +578,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.1.11;
+				MARKETING_VERSION = 0.1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -655,11 +659,11 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.1.11;
+				MARKETING_VERSION = 0.1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -679,13 +683,13 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = VivaDictaWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.1.11;
+				MARKETING_VERSION = 0.1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Activity";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -706,13 +710,13 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = App/Shared.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.11;
+				MARKETING_VERSION = 0.1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -732,13 +736,13 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = VivaDictaWidget/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.1.11;
+				MARKETING_VERSION = 0.1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Activity";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -758,13 +762,13 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = VivaDictaKeyboard/Shared.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = VivaDictaKeyboard/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = WhisperLocal;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
-				MARKETING_VERSION = 0.1.11;
+				MARKETING_VERSION = 0.1.12;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(BASE_ID).Keyboard";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;

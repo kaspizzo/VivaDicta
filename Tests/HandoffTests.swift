@@ -86,6 +86,99 @@ final class HandoffTests: XCTestCase {
     }
 
     @MainActor
+    func testQueueRetryIsAcceptedAsAMixableSession() throws {
+        let session = AVAudioSession.sharedInstance()
+        let previous = (session.category, session.mode, session.categoryOptions)
+        defer { try? session.setCategory(previous.0, mode: previous.1, options: previous.2) }
+        let profile = RecordingAudioSession.Profile.retry
+        // Check the actual SDK configuration without activating the mic.
+        try session.setCategory(profile.category, mode: profile.mode, options: profile.options)
+        XCTAssertEqual(session.category, .playAndRecord)
+        XCTAssertEqual(session.mode, .measurement)
+        XCTAssertTrue(session.categoryOptions.contains(.mixWithOthers))
+    }
+
+    @MainActor
+    func testFailedSecondStartDoesNotInheritPreviousCopy() async throws {
+        let name = "WhisperLocalTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set(true, forKey: "lastCopyConfirmed")
+        let log = DictationDiagnostics(defaults: defaults)
+        let first = UUID()
+        log.begin(first, origin: .shortcut)
+        XCTAssertNil(defaults.object(forKey: "lastCopyConfirmed"))
+        log.update(first) {
+            $0.status = .result
+            $0.keyboardHandoff = true
+            $0.stop = .shortcut
+            $0.preview = .local
+            $0.milliseconds = ["whisper": 2100]
+        }
+        log.recordCopy(first, route: .automatic, context: .background, confirmed: false)
+        log.recordCopy(first, route: .island, context: .background, confirmed: true)
+        let second = UUID()
+        log.begin(second, origin: .shortcut)
+        let session = RecordingAudioSession(
+            activate: { profile in
+                throw NSError(
+                    domain: NSOSStatusErrorDomain, code: profile == .background ? 561_015_905 : 560_557_684)
+            }, deactivate: {})
+        do {
+            try await MicrophoneStart.run(
+                background: true, session: session,
+                start: { _ in XCTFail("No active session") },
+                report: { attempt in log.update(second) { $0.attempts.append(attempt) } },
+                bringForward: { false })
+            XCTFail("Both session activations were blocked")
+        } catch is MicrophoneFailure {
+            log.update(second) { $0.status = .startBlocked }
+        }
+        let records = DictationDiagnostics(defaults: defaults).recent
+        XCTAssertEqual(records.map(\.id), [second, first])
+        let blocked = try XCTUnwrap(records.first)
+        XCTAssertEqual(blocked.status, .startBlocked)
+        XCTAssertEqual(
+            blocked.attempts,
+            [
+                .init(route: .background, step: .session, code: 561_015_905),
+                .init(route: .queue, step: .session, code: 560_557_684),
+            ])
+        XCTAssertTrue(blocked.copies.isEmpty)
+        XCTAssertNil(blocked.stop)
+        XCTAssertNil(blocked.keyboardHandoff)
+        XCTAssertTrue(blocked.milliseconds.isEmpty)
+        let saved = try XCTUnwrap(records.last)
+        XCTAssertEqual(saved.copies["automatic"], .init(context: .background, confirmed: false))
+        XCTAssertEqual(saved.copies["island"], .init(context: .background, confirmed: true))
+        XCTAssertEqual(saved.keyboardHandoff, true)
+        XCTAssertEqual(saved.milliseconds["whisper"], 2100)
+    }
+
+    @MainActor
+    func testDiagnosticsRetainOnlyTwoTakesAndRouteLateUpdates() throws {
+        let name = "WhisperLocalTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let log = DictationDiagnostics(defaults: defaults)
+        let oldest = UUID()
+        let previous = UUID()
+        let current = UUID()
+        log.begin(oldest, origin: .app)
+        log.begin(previous, origin: .keyboard)
+        log.begin(current, origin: .shortcut)
+        log.recordCopy(oldest, route: .manual, context: .foreground, confirmed: true)
+        log.recordCopy(previous, route: .link, context: .foreground, confirmed: true)
+        log.recordCopy(current, route: .automatic, context: .background, confirmed: true)
+        log.recordCopy(current, route: .manual, context: .foreground, confirmed: false)
+        let saved = DictationDiagnostics(defaults: defaults).recent
+        XCTAssertEqual(saved.map(\.id), [current, previous])
+        XCTAssertEqual(saved.first?.copies["automatic"], .init(context: .background, confirmed: true))
+        XCTAssertEqual(saved.first?.copies["manual"], .init(context: .foreground, confirmed: false))
+        XCTAssertEqual(saved.last?.copies, ["link": .init(context: .foreground, confirmed: true)])
+    }
+
+    @MainActor
     func testBackgroundSuccessKeepsCurrentApp() async throws {
         var attempts: [RecordingAudioSession.Profile] = []
         try await MicrophoneStart.run(background: true, session: inertSession, start: { attempts.append($0) }) {
@@ -101,17 +194,16 @@ final class HandoffTests: XCTestCase {
         let session = RecordingAudioSession(
             activate: { profile in
                 attempts.append(profile)
-                // Reproduce the device's rejection of playback, independent of the attempt number.
-                if profile.category == .playAndRecord {
-                    throw NSError(
-                        domain: NSOSStatusErrorDomain,
-                        code: AVAudioSession.ErrorCode.cannotStartPlaying.rawValue)
+                // Reproduce !pla on the first attempt and !int on nonmixable retries.
+                if profile == .background {
+                    throw NSError(domain: NSOSStatusErrorDomain, code: 561_015_905)
                 }
-                XCTAssertEqual(profile.category, .record)
+                if profile.category == .record || !profile.options.contains(.mixWithOthers) {
+                    throw NSError(domain: NSOSStatusErrorDomain, code: 560_557_684)
+                }
+                XCTAssertEqual(profile.category, .playAndRecord)
                 XCTAssertEqual(profile.mode, .measurement)
-                XCTAssertFalse(profile.options.contains(.mixWithOthers))
-                XCTAssertTrue(profile.options.contains(.allowBluetoothHFP))
-                XCTAssertFalse(profile.options.contains(.bluetoothHighQualityRecording))
+                XCTAssertEqual(profile.options, [.mixWithOthers])
             }, deactivate: { XCTFail("No active session to release before a successful retry") })
         try await MicrophoneStart.run(
             background: true, session: session,
@@ -149,21 +241,20 @@ final class HandoffTests: XCTestCase {
             XCTAssertEqual(failure.step, .session)
             XCTAssertEqual(failure.code, AVAudioSession.ErrorCode.cannotStartPlaying.rawValue)
         }
-        XCTAssertEqual(attempts.map(\.category), [.playAndRecord, .record])
+        XCTAssertEqual(attempts, [.background, .retry])
+        XCTAssertTrue(attempts.allSatisfy { $0.options.contains(.mixWithOthers) })
         XCTAssertEqual(prompts, 1)
     }
 
     @MainActor
     func testEngineFailureReusesSessionWhenReactivationWouldBeDenied() async throws {
         var activations = 0
-        var reconfigurations = 0
-        var diagnostics: [String] = []
+        var diagnostics: [DictationDiagnostics.Attempt] = []
         let session = RecordingAudioSession(
             activate: { _ in
                 activations += 1
                 if activations > 1 { throw NSError(domain: NSOSStatusErrorDomain, code: 561_015_905) }
-            }, deactivate: { XCTFail("Do not drop the active session between engine attempts") },
-            preferInputOnly: { reconfigurations += 1 })
+            }, deactivate: { XCTFail("Do not drop the active session between engine attempts") })
         try await MicrophoneStart.run(
             background: true, session: session,
             start: { profile in
@@ -174,8 +265,9 @@ final class HandoffTests: XCTestCase {
             return false
         }
         XCTAssertEqual(activations, 1)
-        XCTAssertEqual(reconfigurations, 1)
-        XCTAssertEqual(diagnostics, ["background Aufnahmestart 2003329396", "inputOnly OK", "queueReuse OK"])
+        XCTAssertEqual(
+            diagnostics,
+            [.init(route: .background, step: .engine, code: 2_003_329_396), .init(route: .queueReuse)])
     }
 
     @MainActor
@@ -343,14 +435,34 @@ final class HandoffTests: XCTestCase {
         XCTAssertFalse(CopyDictation.isDiscoverable)
     }
 
-    func testCompactPreviewUsesNewestWordsAndClearsAfterStop() {
+    @MainActor
+    func testCompactPreviewUsesBothSidesInReadingOrder() {
         typealias State = RecordingAttributes.ContentState
-        XCTAssertEqual(State(.recording, preview: "heute um zehn Uhr.  ").compactPreview, "zehn Uhr.")
-        XCTAssertEqual(State(.recording, preview: "Treffpunkt Hauptbahnhof").compactPreview, "Hauptbahnhof")
-        XCTAssertEqual(State(.recording, preview: "Hallo").compactPreview, "Hallo")
-        XCTAssertTrue(State(.recording, preview: "  \n").compactPreview.isEmpty)
-        XCTAssertTrue(State(.ready, preview: "Hallo").compactPreview.isEmpty)
-        XCTAssertTrue(State(.transcribing, preview: "Hallo").compactPreview.isEmpty)
+        let words = State(.recording, preview: "heute   um zehn\nUhr.  ").compactPreview
+        XCTAssertEqual(words?.leading, "heute um")
+        XCTAssertEqual(words?.trailing, "zehn Uhr.")
+        let pair = State(.recording, preview: "du da").compactPreview
+        XCTAssertEqual(pair?.leading, "du")
+        XCTAssertEqual(pair?.trailing, "da")
+    }
+
+    @MainActor
+    func testCompactPreviewKeepsLongWordsIntactAndOmitsEllipsis() {
+        typealias State = RecordingAttributes.ContentState
+        let words = State(.recording, preview: "am Treffpunkt Hauptbahnhof").compactPreview
+        XCTAssertEqual(words?.leading, "Treffpunkt")
+        XCTAssertEqual(words?.trailing, "Hauptbahnhof")
+        let first = State(.recording, preview: "… Hallo").compactPreview
+        XCTAssertEqual(first?.leading, "")
+        XCTAssertEqual(first?.trailing, "Hallo")
+    }
+
+    @MainActor
+    func testCompactPreviewClearsAfterStop() {
+        typealias State = RecordingAttributes.ContentState
+        XCTAssertNil(State(.recording, preview: "  \n").compactPreview)
+        XCTAssertNil(State(.ready, preview: "Hallo").compactPreview)
+        XCTAssertNil(State(.transcribing, preview: "Hallo").compactPreview)
     }
 
     @MainActor
@@ -397,7 +509,7 @@ final class HandoffTests: XCTestCase {
         let draft = State(.recording, preview: text)
         XCTAssertTrue(draft.preview.hasPrefix("… Wort "))
         XCTAssertTrue(draft.preview.hasSuffix("Ende"))
-        XCTAssertLessThanOrEqual(draft.preview.count, 58)
+        XCTAssertLessThanOrEqual(draft.preview.count, 84)
         XCTAssertEqual(State(.recording, preview: "Alles da").preview, "Alles da")
         XCTAssertLessThan(try JSONEncoder().encode(draft).count, 1024)
         let veryLongCharacter = "a" + String(repeating: "\u{301}", count: 900)

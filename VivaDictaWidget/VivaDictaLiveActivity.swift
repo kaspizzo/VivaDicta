@@ -32,6 +32,7 @@ struct WhisperLocalActivity: Widget {
             let stage = context.state.displayStage(stale: context.isStale)
             let token = context.attributes.token
             let state = context.state
+            let words = stage == .recording ? state.compactPreview : nil
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     Label(
@@ -56,11 +57,9 @@ struct WhisperLocalActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(spacing: 10) {
+                    VStack(spacing: stage == .recording ? 6 : 10) {
                         if stage == .recording {
-                            Text(state.preview.isEmpty ? stage.title : state.preview)
-                                .lineLimit(2).truncationMode(.head).font(.body)
-                                .frame(maxWidth: .infinity, alignment: .leading).privacySensitive()
+                            ExpandedPreview(preview: state.preview, latest: words?.trailing)
                             RecordingButtons(token: token).labelStyle(.titleAndIcon)
                         } else if stage.needsCopy {
                             CopyAction(token: token, stage: stage)
@@ -69,23 +68,19 @@ struct WhisperLocalActivity: Widget {
                                 .frame(maxWidth: .infinity)
                         }
                     }
-                    .padding(.horizontal, 10).padding(.bottom, 6)
+                    .padding(.horizontal, 10).padding(.bottom, stage == .recording ? 0 : 6)
                 }
             } compactLeading: {
-                if stage == .recording && !state.compactPreview.isEmpty {
-                    RecordingTimer(start: state.start).foregroundStyle(stage.tint)
+                if let words, !words.leading.isEmpty {
+                    CompactWords(text: words.leading, latest: false)
                 } else {
                     StageIcon(stage: stage)
                 }
             } compactTrailing: {
-                if stage == .recording {
-                    if state.compactPreview.isEmpty {
-                        RecordingTimer(start: state.start)
-                    } else {
-                        Text(state.compactPreview).font(.system(size: 13, weight: .medium))
-                            .lineLimit(1).minimumScaleFactor(0.85).truncationMode(.head)
-                            .frame(maxWidth: 74).privacySensitive()
-                    }
+                if let words {
+                    CompactWords(text: words.trailing, latest: true)
+                } else if stage == .recording {
+                    RecordingTimer(start: state.start)
                 } else if stage.needsCopy {
                     Text(stage.shortLabel)
                         .font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.84)
@@ -101,8 +96,54 @@ struct WhisperLocalActivity: Widget {
             .widgetURL(stage.needsCopy ? RecordingAttributes.copyURL(token: token) : nil)
             .contentMargins(.leading, 12, for: .compactLeading)
             .contentMargins(.trailing, stage.needsCopy ? 7 : 12, for: .compactTrailing)
-            .contentMargins([.horizontal, .bottom], 18, for: .expanded)
+            .contentMargins(.horizontal, 18, for: .expanded)
+            .contentMargins(.bottom, stage == .recording ? 12 : 18, for: .expanded)
         }
+    }
+}
+
+private let liveAccent = Color(red: 0.39, green: 0.91, blue: 0.83)
+
+private struct CompactWords: View {
+    typealias Layout = RecordingAttributes.ContentState.CompactPreview
+    let text: String
+    let latest: Bool
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.system(size: Layout.size, weight: .semibold))
+            .foregroundStyle(latest ? liveAccent : .white)
+            .lineLimit(1).minimumScaleFactor(0.86).truncationMode(.tail)
+            .frame(maxWidth: Layout.width)
+            .privacySensitive()
+    }
+}
+
+private struct ExpandedPreview: View {
+    let preview: String
+    let latest: String?
+
+    private func line(limit: Int) -> Text {
+        guard let latest else { return Text(RecordingAttributes.Stage.recording.title) }
+        let phrase = preview.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        let text = RecordingAttributes.ContentState.tail(phrase, limit: limit)
+        guard text.hasSuffix(latest) else { return Text(verbatim: text).foregroundColor(liveAccent) }
+        let prefix = Text(verbatim: String(text.dropLast(latest.count)))
+        let accent = Text(verbatim: latest).foregroundColor(liveAccent).fontWeight(.semibold)
+        return Text("\(prefix)\(accent)")
+    }
+
+    var body: some View {
+        // With multiline head truncation SwiftUI can omit words in the middle.
+        // Prefer a complete suffix that fits above the controls.
+        ViewThatFits(in: .vertical) {
+            line(limit: 84).fixedSize(horizontal: false, vertical: true)
+            line(limit: 64).fixedSize(horizontal: false, vertical: true)
+            line(limit: 46).fixedSize(horizontal: false, vertical: true)
+            line(limit: 28).lineLimit(1).truncationMode(.head)
+        }
+        .font(.system(size: 16))
+        .frame(maxWidth: .infinity, alignment: .leading).privacySensitive()
     }
 }
 
@@ -170,7 +211,7 @@ extension RecordingAttributes.Stage {
         case .starting, .recording: .orange
         case .transcribing, .correcting, .summarizing: .cyan
         case .copied: .green
-        case .ready, .openToCopy: Color(red: 0.39, green: 0.91, blue: 0.83)
+        case .ready, .openToCopy: liveAccent
         case .expired: .secondary
         case .failed: .yellow
         }

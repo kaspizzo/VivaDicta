@@ -1,6 +1,7 @@
 import ActivityKit
 import AppIntents
 import Foundation
+import UIKit
 
 struct RecordingAttributes: ActivityAttributes, Sendable {
     static let maximumDuration: TimeInterval = 300
@@ -40,16 +41,35 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
         let start: Date
         let expires: Date?
 
-        /// One or two recent words beside the camera. Never display a stale transcript.
-        var compactPreview: String {
-            guard stage == .recording else { return "" }
-            let words = preview.split(whereSeparator: { $0.isWhitespace })
-            guard let last = words.last else { return "" }
-            if words.count >= 2 {
-                let pair = words.suffix(2).joined(separator: " ")
-                if pair.count <= 11 && !pair.hasPrefix("…") { return pair }
+        /// The camera separates two independent labels. Fill them from the end
+        /// so a revision to the beginning never pushes out the latest word.
+        struct CompactPreview: Equatable {
+            static let width: CGFloat = 66
+            static let size: CGFloat = 14
+            let leading: String
+            let trailing: String
+        }
+
+        @MainActor var compactPreview: CompactPreview? {
+            guard stage == .recording else { return nil }
+            var words = preview.split(whereSeparator: { $0.isWhitespace })[...]
+            if words.first == "…" { words = words.dropFirst() }
+            guard !words.isEmpty else { return nil }
+            let font = UIFont.systemFont(ofSize: CompactPreview.size, weight: .semibold)
+            func takeGroup(reserving count: Int) -> String {
+                guard let last = words.popLast() else { return "" }
+                var group = String(last)
+                while words.count > count, let previous = words.last {
+                    let candidate = String(previous) + " " + group
+                    let width = (candidate as NSString).size(withAttributes: [.font: font]).width
+                    guard width <= CompactPreview.width else { break }
+                    words.removeLast()
+                    group = candidate
+                }
+                return group
             }
-            return String(last)
+            let latest = takeGroup(reserving: 1)
+            return CompactPreview(leading: takeGroup(reserving: 0), trailing: latest)
         }
 
         func displayStage(stale: Bool) -> Stage {
@@ -63,19 +83,17 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
             self.start = start
             self.stage = stage
             // Live Activities share a 4 KB budget. Bound bytes as well as visible characters.
-            let tail = preview.suffix(58)
-            guard stage == .recording, tail.utf8.count <= 512 else {
-                self.preview = ""
-                return
-            }
-            if tail.startIndex == preview.startIndex {
-                self.preview = String(tail)
-            } else {
-                let words = tail.dropFirst(2)
-                let boundary = words.firstIndex(where: { $0.isWhitespace })
-                let suffix = boundary.map { words[$0...].drop(while: { $0.isWhitespace }) } ?? words
-                self.preview = "… " + (suffix.isEmpty ? String(words) : String(suffix))
-            }
+            self.preview = stage == .recording ? Self.tail(preview, limit: 84) : ""
+        }
+
+        static func tail(_ text: String, limit: Int) -> String {
+            let tail = text.suffix(limit)
+            guard tail.utf8.count <= 512 else { return "" }
+            if tail.startIndex == text.startIndex { return String(tail) }
+            let words = tail.dropFirst(2)
+            let boundary = words.firstIndex(where: { $0.isWhitespace })
+            let suffix = boundary.map { words[$0...].drop(while: { $0.isWhitespace }) } ?? words
+            return "… " + (suffix.isEmpty ? String(words) : String(suffix))
         }
     }
 }

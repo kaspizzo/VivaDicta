@@ -174,7 +174,8 @@ final class CaptureBuffer: Sendable {
 }
 
 struct MicrophoneFailure: Error {
-    enum Step: String {
+    enum Step: String, Codable {
+        case configuration = "Audioprofil"
         case session = "Audiositzung"
         case input = "Audioeingang"
         case engine = "Aufnahmestart"
@@ -206,7 +207,7 @@ enum MicrophoneStart {
         background: Bool,
         session: RecordingAudioSession,
         start: (RecordingAudioSession.Profile) throws -> Void,
-        report: (String) -> Void = { _ in },
+        report: (DictationDiagnostics.Attempt) -> Void = { _ in },
         bringForward: () async throws -> Bool
     ) async throws {
         var active = false
@@ -220,21 +221,28 @@ enum MicrophoneStart {
 
         func attempt(_ profile: RecordingAudioSession.Profile) throws {
             try Task.checkCancellation()
-            let label = profile == .retry ? (active ? "queueReuse" : "queue") : profile.rawValue
+            let route: DictationDiagnostics.Attempt.Route =
+                switch profile {
+                case .foreground: .foreground
+                case .background: .background
+                case .retry: active ? .queueReuse : .queue
+                }
             do {
                 if !active {
                     do {
                         try session.activate(profile)
                         active = true
+                    } catch let failure as MicrophoneFailure {
+                        throw failure
                     } catch {
                         throw MicrophoneFailure(step: .session, code: (error as NSError).code)
                     }
                 }
                 try start(profile)
                 active = false  // AudioRecorder.stop now owns deactivation.
-                report("\(label) OK")
+                report(.init(route: route))
             } catch let failure as MicrophoneFailure {
-                report("\(label) \(failure.step.rawValue) \(failure.code)")
+                report(.init(route: route, step: failure.step, code: failure.code))
                 throw failure
             }
         }
@@ -246,17 +254,9 @@ enum MicrophoneStart {
             try attempt(.background)
             return
         } catch is MicrophoneFailure {
-            // Avoid using the same playback route twice when iOS denied engine startup.
+            // A failed engine does not invalidate a successfully activated route.
+            // Only choose a new mixable profile if activation itself failed.
             try Task.checkCancellation()
-            if active {
-                do {
-                    try session.preferInputOnly()
-                    report("inputOnly OK")
-                } catch {
-                    // The original, active route may still support a direct input queue.
-                    report("inputOnly \((error as NSError).code)")
-                }
-            }
             try await Task.sleep(for: .milliseconds(450))
         }
 
