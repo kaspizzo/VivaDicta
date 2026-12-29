@@ -72,7 +72,7 @@ final class HandoffTests: XCTestCase {
             return false
         }
         XCTAssertEqual(activations, 1)
-        XCTAssertEqual(diagnostics, ["background Aufnahmestart 2003329396", "retryEngine OK"])
+        XCTAssertEqual(diagnostics, ["background Aufnahmestart 2003329396", "queueReuse OK"])
     }
 
     @MainActor
@@ -301,6 +301,36 @@ final class HandoffTests: XCTestCase {
         XCTAssertEqual(TextInsertionFormatter.formatTextForInsertion("Sie", context: ctx), " Sie ")
         XCTAssertEqual(TextInsertionFormatter.formatTextForInsertion("Anna", context: ctx), " Anna ")
         XCTAssertEqual(TextInsertionFormatter.formatTextForInsertion(",", context: ctx), ", ")
+    }
+
+    func testPreviewInputIsOrderedBoundedAndIndependentOfFinalAudio() {
+        let capture = CaptureBuffer()
+        let audio = (0..<18000).map { Float($0) / 18000 }
+        audio.withUnsafeBufferPointer(capture.append)
+        var streamed: [Float] = []
+        while streamed.count < audio.count {
+            let next = capture.chunk(from: streamed.count)
+            guard !next.isEmpty else { return XCTFail("Missing preview samples") }
+            XCTAssertLessThanOrEqual(next.count, 8000)
+            streamed.append(contentsOf: next)
+        }
+        XCTAssertEqual(streamed, audio)
+        XCTAssertTrue(capture.chunk(from: -1).isEmpty)
+        XCTAssertTrue(capture.chunk(from: audio.count).isEmpty)
+        XCTAssertEqual(capture.take(), audio)
+        XCTAssertTrue(capture.chunk(from: 0).isEmpty)
+    }
+
+    func testLocalPreviewPCMConversion() throws {
+        let from = try XCTUnwrap(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        let to = try XCTUnwrap(
+            AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: true))
+        let converter = try XCTUnwrap(AVAudioConverter(from: from, to: to))
+        XCTAssertNil(LocalSpeechPreview.makeInput([], converter: converter))
+        for _ in 0..<4 {
+            XCTAssertNotNil(
+                LocalSpeechPreview.makeInput(Array(repeating: 0.1, count: 1600), converter: converter))
+        }
     }
 
     func testAudioBoundAndReset() {

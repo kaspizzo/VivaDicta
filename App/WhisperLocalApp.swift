@@ -81,7 +81,10 @@ struct DictationView: View {
                             .privacySensitive()
                     }
                     if model.phase == .recording {
-                        Text("Live-Vorschau · letzte 10 Sekunden").font(.caption).foregroundStyle(.secondary)
+                        Text("Live-Vorschau · vorläufig").font(.caption).foregroundStyle(.secondary)
+                    } else if model.phase == .decoding {
+                        Text("Vorläufig · Whisper verarbeitet das Diktat").font(.caption).foregroundStyle(
+                            .secondary)
                     } else if model.phase == .idle {
                         HStack {
                             if model.raw != model.text { Button("Original") { model.useOriginal() } }

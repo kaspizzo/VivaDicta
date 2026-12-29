@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import WhisperKit
 
 // WhisperKit is an open class without Sendable conformance.
@@ -115,7 +116,17 @@ actor WhisperEngine: Transcribing {
             sampleLength: 96, detectLanguage: language == nil, skipSpecialTokens: true,
             withoutTimestamps: true, windowClipTime: 0.3, concurrentWorkerCount: 1
         )
-        let results = try await box.value.transcribe(audioArray: audio, decodeOptions: options)
+        let cancelled = Mutex(false)
+        let results = try await withTaskCancellationHandler {
+            try await box.value.transcribe(
+                audioArray: audio, decodeOptions: options,
+                callback: { _ in
+                    cancelled.withLock { $0 } ? false : nil
+                })
+        } onCancel: {
+            cancelled.withLock { $0 = true }
+        }
+        try Task.checkCancellation()
         return results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
@@ -129,7 +140,10 @@ actor WhisperEngine: Transcribing {
         let options = DecodingOptions(
             task: .transcribe,
             language: language,
+            temperatureFallbackCount: 1,
             detectLanguage: language == nil,
+            skipSpecialTokens: true,
+            withoutTimestamps: samples.count < 25 * 16_000,
             windowClipTime: samples.count <= 16_000 ? 0.3 : 1.0
         )
         let results = try await box.value.transcribe(audioArray: samples, decodeOptions: options)

@@ -1,15 +1,23 @@
 @preconcurrency import AVFoundation
+import AudioToolbox
 import Synchronization
 import os
 
-/// One engine and buffer per take. The render callback never touches UI state.
+/// Each attempt owns its capture buffer. Render callbacks never touch UI state.
 @MainActor
 final class AudioRecorder {
     nonisolated static let maxSamples = 16_000 * RecordingActivity.limitSeconds
     private var engine: AVAudioEngine?
+    private var inputQueue: AudioQueueRef?
     private var buffer = CaptureBuffer()
 
-    func startEngine() throws {
+    func start(_ profile: RecordingAudioSession.Profile) throws {
+        if profile == .retry {
+            let capture = CaptureBuffer()
+            inputQueue = try QueueMicrophone.start(capture)
+            buffer = capture
+            return
+        }
         var step = MicrophoneFailure.Step.input
         do {
             let audio = AVAudioEngine()
@@ -29,7 +37,8 @@ final class AudioRecorder {
     }
 
     var snapshot: CaptureBuffer.Status { buffer.status }
-    var running: Bool { engine?.isRunning == true }
+    var running: Bool { inputQueue != nil || engine?.isRunning == true }
+    func chunk(from offset: Int) -> [Float] { buffer.chunk(from: offset) }
     func preview() -> [Float] { buffer.suffix(160_000) }
 
     private func resetEngine() {
@@ -39,9 +48,59 @@ final class AudioRecorder {
     }
 
     func stop() -> [Float] {
+        if let queue = inputQueue {
+            inputQueue = nil
+            AudioQueueStop(queue, true)
+            AudioQueueDispose(queue, true)
+        }
         resetEngine()
         RecordingAudioSession.system.deactivate()
         return buffer.take()
+    }
+}
+
+/// A recording-only input queue for the second attempt. No output graph or file.
+private enum QueueMicrophone {
+    static func start(_ capture: CaptureBuffer) throws -> AudioQueueRef {
+        var format = AudioStreamBasicDescription(
+            mSampleRate: 16_000, mFormatID: kAudioFormatLinearPCM,
+            mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
+            mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4,
+            mChannelsPerFrame: 1, mBitsPerChannel: 32, mReserved: 0)
+        var ref: AudioQueueRef?
+        let delivery = DispatchQueue(label: "WhisperLocal.Microphone", qos: .userInitiated)
+        let result = AudioQueueNewInputWithDispatchQueue(&ref, &format, 0, delivery) { queue, block, _, _, _ in
+            let count = Int(block.pointee.mAudioDataByteSize) / MemoryLayout<Float>.size
+            if count > 0 {
+                let samples = block.pointee.mAudioData.assumingMemoryBound(to: Float.self)
+                capture.append(UnsafeBufferPointer(start: samples, count: count))
+            }
+            if AudioQueueEnqueueBuffer(queue, block, 0, nil) != noErr {
+                capture.markFailed()
+            }
+        }
+        guard result == noErr, let queue = ref else {
+            throw MicrophoneFailure(step: .queue, code: Int(result))
+        }
+        do {
+            for _ in 0..<3 {
+                var block: AudioQueueBufferRef?
+                let allocation = AudioQueueAllocateBuffer(queue, 6_400, &block)
+                guard allocation == noErr, let block else {
+                    throw MicrophoneFailure(step: .queue, code: Int(allocation))
+                }
+                try check(AudioQueueEnqueueBuffer(queue, block, 0, nil))
+            }
+            try check(AudioQueueStart(queue, nil))
+            return queue
+        } catch {
+            AudioQueueDispose(queue, true)
+            throw error
+        }
+    }
+
+    private static func check(_ code: OSStatus) throws {
+        guard code == noErr else { throw MicrophoneFailure(step: .queue, code: Int(code)) }
     }
 }
 
@@ -58,6 +117,13 @@ final class CaptureBuffer: Sendable {
     }
     private let storage = Mutex(Storage())
     var status: Status { storage.withLock { $0.status } }
+    func markFailed() { storage.withLock { $0.status.failed = true } }
+    func chunk(from offset: Int) -> [Float] {
+        storage.withLock { state in
+            guard offset >= 0, offset < state.samples.count else { return [] }
+            return Array(state.samples[offset..<min(offset + 8_000, state.samples.count)])
+        }
+    }
     func suffix(_ count: Int) -> [Float] { storage.withLock { Array($0.samples.suffix(count)) } }
     func take() -> [Float] {
         storage.withLock { state in
@@ -112,6 +178,7 @@ struct MicrophoneFailure: Error {
         case session = "Audiositzung"
         case input = "Audioeingang"
         case engine = "Aufnahmestart"
+        case queue = "Direktaufnahme"
     }
     let step: Step
     let code: Int
@@ -153,7 +220,7 @@ enum MicrophoneStart {
 
         func attempt(_ profile: RecordingAudioSession.Profile) throws {
             try Task.checkCancellation()
-            let label = active ? "retryEngine" : profile.rawValue
+            let label = profile == .retry ? (active ? "queueReuse" : "queue") : profile.rawValue
             do {
                 if !active {
                     do {
@@ -178,7 +245,7 @@ enum MicrophoneStart {
             return
         } catch is MicrophoneFailure {
             // Give the route time to settle. If activation failed, the retry uses
-            // simpler Bluetooth options. Otherwise only rebuild the input engine.
+            // simpler Bluetooth options. In either case use recording-only input.
             try await Task.sleep(for: .milliseconds(350))
         }
 

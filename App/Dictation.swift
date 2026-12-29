@@ -1,8 +1,10 @@
-import AVFoundation
+@preconcurrency import AVFoundation
 import ActivityKit
 import FoundationModels
 import Observation
+import Speech
 import UIKit
+import os
 
 enum Mode: String, CaseIterable {
     case raw = "Wörtlich"
@@ -61,6 +63,11 @@ final class Dictation {
     private(set) var copied = false
     private var clock: Task<Void, Never>?
     private var draft: Task<Void, Never>?
+    private var speechPreview: Task<Void, Never>?
+    private var displayPreview: Task<Void, Never>?
+    private var lastLocalUpdate: ContinuousClock.Instant?
+    private var previewSource = "none"
+    private var firstPreviewMS = -1
     private var expiry: Task<Void, Never>?
     private var began = ContinuousClock.now
     private var deadline: Date?
@@ -201,7 +208,6 @@ final class Dictation {
             status = "Ich höre zu …"
             publish(.recording)
             monitor()
-            await updateActivity(.recording)
             // On a cold shortcut launch start capturing before Core ML loads the cached model.
             // WhisperEngine coalesces this request with any concurrent preview or final decode.
             if !ready {
@@ -214,6 +220,7 @@ final class Dictation {
                     }
                 }
             }
+            await updateActivity(.recording)
         } catch let failure as MicrophoneFailure {
             await endActivity()
             fail(failure.message)
@@ -231,9 +238,9 @@ final class Dictation {
         try await MicrophoneStart.run(
             background: bringForward != nil && UIApplication.shared.applicationState != .active,
             session: .system,
-            start: { _ in
+            start: { profile in
                 guard !cancelStart else { throw CancellationError() }
-                try recorder.startEngine()
+                try recorder.start(profile)
             },
             report: { attempts.append($0) },
             bringForward: {
@@ -268,26 +275,75 @@ final class Dictation {
                 try? await Task.sleep(for: .milliseconds(90))
             }
         }
-        draft = Task {
-            var lastPreview = ""
-            while !Task.isCancelled, phase == .recording, currentID == id {
-                try? await Task.sleep(for: .milliseconds(1100))
-                guard !Task.isCancelled else { return }
-                if recorder.snapshot.activity.hasSpeech,
-                    let sample = try? await engine.preview(samples: recorder.preview(), language: languageHint),
-                    !sample.isEmpty, !Task.isCancelled
-                {
-                    text = HallucinationFilter.strip(sample)
-                }
-                guard !Task.isCancelled, phase == .recording, currentID == id else { return }
-                publish(.recording)
-                let preview = UIApplication.shared.isProtectedDataAvailable ? text : ""
-                if lastPreview != preview {
-                    lastPreview = preview
-                    await updateActivity(.recording, preview: preview)
+        lastLocalUpdate = nil
+        firstPreviewMS = -1
+        previewSource = "none"
+        if let languageHint {
+            speechPreview = Task {
+                defer { if id == currentID { speechPreview = nil } }
+                await LocalSpeechPreview.run(language: languageHint, recorder: recorder) { value in
+                    guard self.phase == .recording, self.id == currentID,
+                        self.recorder.snapshot.activity.hasSpeech
+                    else { return }
+                    self.acceptPreview(value, from: "local")
                 }
             }
         }
+        // Keep the keyboard and Island responsive even while a model is loading.
+        displayPreview = Task {
+            var shown = ""
+            var refreshed = ContinuousClock.now
+            while !Task.isCancelled, phase == .recording, currentID == id {
+                let preview = UIApplication.shared.isProtectedDataAvailable ? text : ""
+                let changed = shown != preview
+                if changed || refreshed.duration(to: .now) >= .seconds(15) {
+                    publish(.recording)
+                    refreshed = .now
+                }
+                if changed {
+                    shown = preview
+                    await updateActivity(.recording, preview: preview)
+                }
+                try? await Task.sleep(for: .milliseconds(450))
+            }
+        }
+        draft = Task {
+            var lastSampledSound: TimeInterval?
+            while !Task.isCancelled, phase == .recording, currentID == id {
+                try? await Task.sleep(for: .milliseconds(650))
+                guard !Task.isCancelled, currentID == id else { return }
+                let activity = recorder.snapshot.activity
+                guard activity.hasSpeech, activity.lastSound != lastSampledSound,
+                    !hasRecentLocalPreview
+                else { continue }
+                if speechPreview != nil, began.duration(to: .now) < .seconds(2) { continue }
+                lastSampledSound = activity.lastSound
+                if let sample = try? await engine.preview(samples: recorder.preview(), language: languageHint),
+                    !Task.isCancelled, phase == .recording, currentID == id, !hasRecentLocalPreview
+                {
+                    acceptPreview(sample, from: "whisper")
+                }
+            }
+        }
+    }
+
+    private var hasRecentLocalPreview: Bool {
+        guard let lastLocalUpdate else { return false }
+        return lastLocalUpdate.duration(to: .now) < .seconds(3)
+    }
+
+    private func acceptPreview(_ value: String, from source: String) {
+        let cleaned = HallucinationFilter.strip(value.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !cleaned.isEmpty else { return }
+        if source == "local" { lastLocalUpdate = .now }
+        if firstPreviewMS < 0 { firstPreviewMS = Self.elapsedMS(since: began) }
+        previewSource = source
+        text = cleaned
+    }
+
+    private static func elapsedMS(since start: ContinuousClock.Instant) -> Int {
+        let elapsed = start.duration(to: .now).components
+        return Int(elapsed.seconds) * 1000 + Int(elapsed.attoseconds / 1_000_000_000_000_000)
     }
 
     func finish(cancel: Bool = false, source: StopSource = .app) async {
@@ -295,6 +351,10 @@ final class Dictation {
         phase = .decoding
         // The timer may itself be the caller. Never cancel the final decode with it.
         clock = nil
+        displayPreview?.cancel()
+        displayPreview = nil
+        speechPreview?.cancel()
+        speechPreview = nil
         let pending = draft
         pending?.cancel()
         draft = nil
@@ -306,7 +366,6 @@ final class Dictation {
         let samples = recorder.stop()
         UserDefaults.standard.set(cancel ? "discard" : source.rawValue, forKey: "lastStopSource")
         level = 0
-        text = ""
         if cancel {
             clear()
         } else {
@@ -323,11 +382,20 @@ final class Dictation {
             phase = .idle
             return
         }
+        let stopped = ContinuousClock.now
+        var durations: [String: Int] = ["preview": firstPreviewMS]
+        defer {
+            UserDefaults.standard.set(previewSource, forKey: "lastPreviewSource")
+            UserDefaults.standard.set(durations, forKey: "lastProcessingMS")
+        }
         do {
             // Stop the system timer before waiting for a slow or non-cooperative
             // Whisper preview. Still serialize final inference with the preview.
             await Self.announceStop(before: pending) { await updateActivity(.transcribing) }
+            durations["wait"] = Self.elapsedMS(since: stopped)
+            let decodeStart = ContinuousClock.now
             let result = try await engine.transcribe(samples: samples, language: languageHint)
+            durations["whisper"] = Self.elapsedMS(since: decodeStart)
             raw = HallucinationFilter.strip(result)
             guard !raw.isEmpty else {
                 await endActivity(.failed)
@@ -341,8 +409,11 @@ final class Dictation {
                 if SystemLanguageModel.default.availability == .available {
                     status = mode == .summary ? "Fasse zusammen …" : "Korrigiere …"
                     await updateActivity(mode == .summary ? .summarizing : .correcting)
-                    let processor = LLMPostProcessor(timeoutSeconds: 12, summarize: mode == .summary)
+                    let cleanStart = ContinuousClock.now
+                    let processor = LLMPostProcessor(
+                        timeoutSeconds: mode == .summary ? 10 : 6, summarize: mode == .summary)
                     text = (try? await processor.clean(text: raw)) ?? raw
+                    durations["cleanup"] = Self.elapsedMS(since: cleanStart)
                     status = text == raw ? "Original beibehalten" : mode.rawValue + " bereit"
                 } else {
                     status = "Apple Intelligence nicht verfügbar · Original"
@@ -350,6 +421,7 @@ final class Dictation {
             }
             publish(.result)
             copied = DictationClipboard.copy(text)
+            durations["result"] = Self.elapsedMS(since: stopped)
             status += copied ? " · kopiert" : " · in der App kopieren"
             await endActivity(copied ? .copied : .ready)
             phase = .idle
@@ -391,7 +463,7 @@ final class Dictation {
 
     private func publish(_ state: Handoff.Phase) {
         let value = Handoff(
-            id: id, phase: state, text: state == .failed ? status : text,
+            id: id, phase: state, text: state == .failed ? status : (state == .decoding ? "" : text),
             expires: .now.addingTimeInterval(60))
         do {
             try group.publish(value)
@@ -460,5 +532,96 @@ enum DictationClipboard {
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(60)])
         // Background writes can be refused. Never read the user's clipboard contents.
         return board.changeCount != previous
+    }
+}
+
+/// Only installed on-device language assets are eligible. No download or network recognizer.
+@MainActor
+enum LocalSpeechPreview {
+    static func run(language: String, recorder: AudioRecorder, receive: @escaping @MainActor (String) -> Void)
+        async
+    {
+        guard !Task.isCancelled else { return }
+        let matches: (Locale) -> Bool = { $0.language.languageCode?.identifier == language }
+        if SpeechTranscriber.isAvailable,
+            let locale = await SpeechTranscriber.installedLocales.first(where: matches)
+        {
+            let module = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+            await stream(module, recorder: recorder, receive: receive) { String($0.text.characters) }
+        } else if let locale = await DictationTranscriber.installedLocales.first(where: matches) {
+            let module = DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
+            await stream(module, recorder: recorder, receive: receive) { String($0.text.characters) }
+        }
+    }
+
+    private static func stream<M: SpeechModule>(
+        _ module: M, recorder: AudioRecorder,
+        receive: @escaping @MainActor (String) -> Void,
+        textFor: @escaping @MainActor (M.Result) -> String
+    ) async {
+        guard !Task.isCancelled,
+            let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]),
+            let source = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1),
+            let converter = AVAudioConverter(from: source, to: format)
+        else { return }
+        guard !Task.isCancelled else { return }
+        let analyzer = SpeechAnalyzer(modules: [module])
+        let (input, writer) = AsyncStream.makeStream(
+            of: AnalyzerInput.self, bufferingPolicy: .bufferingNewest(24))
+        let consumer = Task { @MainActor in
+            var committed = ""
+            do {
+                for try await result in module.results {
+                    guard !Task.isCancelled else { return }
+                    let segment = textFor(result)
+                    let text = String((committed + segment).suffix(240))
+                    if result.isFinal { committed = text }
+                    receive(text)
+                }
+            } catch { return }
+        }
+        defer {
+            writer.finish()
+            consumer.cancel()
+            Task { await analyzer.cancelAndFinishNow() }
+        }
+        do {
+            try await analyzer.start(inputSequence: input)
+            var cursor = 0
+            while !Task.isCancelled {
+                let samples = recorder.chunk(from: cursor)
+                guard !samples.isEmpty else {
+                    try await Task.sleep(for: .milliseconds(100))
+                    continue
+                }
+                cursor += samples.count
+                guard let block = makeInput(samples, converter: converter) else { return }
+                if case .terminated = writer.yield(block) { return }
+            }
+        } catch { return }
+    }
+
+    nonisolated static func makeInput(_ samples: [Float], converter: AVAudioConverter) -> AnalyzerInput? {
+        guard !samples.isEmpty else { return nil }
+        let frames = AVAudioFrameCount(samples.count)
+        let count = ceil(Double(frames) * converter.outputFormat.sampleRate / converter.inputFormat.sampleRate)
+        guard let input = AVAudioPCMBuffer(pcmFormat: converter.inputFormat, frameCapacity: frames),
+            let channel = input.floatChannelData?[0],
+            let output = AVAudioPCMBuffer(
+                pcmFormat: converter.outputFormat, frameCapacity: AVAudioFrameCount(count) + 32)
+        else { return nil }
+        input.frameLength = frames
+        samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
+        let supplied = OSAllocatedUnfairLock(initialState: false)
+        let status = converter.convert(to: output, error: nil) { _, flag in
+            let used = supplied.withLock { value in
+                defer { value = true }
+                return value
+            }
+            flag.pointee = used ? .noDataNow : .haveData
+            return used ? nil : input
+        }
+        guard status != .error, output.frameLength > 0 else { return nil }
+        return AnalyzerInput(buffer: output)
     }
 }
