@@ -1,4 +1,5 @@
 import AVFoundation
+import AppIntents
 import SwiftUI
 import UIKit
 
@@ -25,15 +26,14 @@ struct WhisperLocalApp: App {
 
 struct DictationView: View {
     @State private var model = Dictation.shared
-    @AppStorage("keyboardPromptDismissed") private var keyboardPromptDismissed = false
+    @AppStorage("gesturePromptDismissed") private var gesturePromptDismissed = false
     @State private var showHelp = false
-    @State private var copied = false
     @Environment(\.scenePhase) private var scene
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 20) {
-                Picker("Text", selection: $model.mode) {
+                Picker("Text", selection: model.phase == .idle ? $model.mode : .constant(model.recordingMode)) {
                     ForEach(Mode.allCases, id: \.self) { Text($0.rawValue) }
                 }
                 .pickerStyle(.segmented)
@@ -84,36 +84,35 @@ struct DictationView: View {
                     } else if model.phase == .idle {
                         HStack {
                             if model.raw != model.text { Button("Original") { model.useOriginal() } }
-                            Button(copied ? "Kopiert" : "Kopieren", systemImage: "doc.on.doc") {
-                                UIPasteboard.general.setItems(
-                                    [["public.utf8-plain-text": model.text]],
-                                    options: [
-                                        .localOnly: true, .expirationDate: Date.now.addingTimeInterval(60),
-                                    ])
-                                copied = true
+                            Button(model.copied ? "Erneut kopieren" : "Kopieren", systemImage: "doc.on.doc") {
+                                model.copyResult()
                             }
                             Button("Löschen", systemImage: "trash", role: .destructive) { model.clear() }
                                 .labelStyle(.iconOnly)
                         }.buttonStyle(.bordered)
-                        if model.sharedResult {
-                            Text("Für 60 Sekunden in der WhisperLocal-Tastatur verfügbar.")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
+                        Text(
+                            model.copied
+                                ? "Im Textfeld auf „Einsetzen“ tippen. Die Kopie bleibt 60 Sekunden auf diesem iPhone."
+                                : "Tippe auf „Kopieren“ und dann im Textfeld auf „Einsetzen“."
+                        )
+                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     }
                 } else {
                     Spacer()
-                    if model.phase == .idle && model.installed && !keyboardPromptDismissed {
+                    if model.phase == .idle && model.installed && !gesturePromptDismissed {
                         VStack(spacing: 14) {
-                            Image(systemName: "keyboard").font(.largeTitle).foregroundStyle(.teal)
+                            Image(systemName: "hand.tap").font(.largeTitle).foregroundStyle(.teal)
                                 .accessibilityHidden(true)
-                            Text("In anderen Apps diktieren").font(.headline)
+                            Text("Mit der Apple-Tastatur diktieren").font(.headline)
                             Text(
-                                "Aktiviere in den Einstellungen unter „Tastaturen“ die WhisperLocal-Tastatur. Vollzugriff ist nicht nötig."
+                                "Tippe zweimal auf die Rückseite für Korrektur oder dreimal für eine Kurzfassung. Richte die Gesten einmalig ein."
                             )
                             .foregroundStyle(.secondary)
-                            KeyboardSettingsButton { keyboardPromptDismissed = true }
-                                .buttonStyle(.bordered)
-                            Button("Überspringen") { keyboardPromptDismissed = true }.font(.subheadline)
+                            Button("Kurzbefehle einrichten", systemImage: "square.stack.3d.up") {
+                                gesturePromptDismissed = true
+                                showHelp = true
+                            }.buttonStyle(.bordered)
+                            Button("Überspringen") { gesturePromptDismissed = true }.font(.subheadline)
                         }
                         .multilineTextAlignment(.center)
                     } else {
@@ -167,16 +166,19 @@ struct DictationView: View {
                     Button("Einrichtung", systemImage: "questionmark.circle") { showHelp = true }
                 }
             }
-            .onChange(of: model.text) { copied = false }
             .sheet(isPresented: $showHelp) { SetupView() }
-        }.tint(.teal)
+        }.tint(
+            Color(
+                uiColor: UIColor { traits in
+                    traits.userInterfaceStyle == .dark
+                        ? .systemTeal : UIColor(red: 0.02, green: 0.42, blue: 0.41, alpha: 1)
+                }))
     }
 }
 
 private struct KeyboardSettingsButton: View {
     @Environment(\.openURL) private var openURL
     @State private var showFallback = false
-    var onOpen: () -> Void = {}
 
     var body: some View {
         Button("Einstellungen öffnen", systemImage: "gearshape") {
@@ -185,7 +187,7 @@ private struct KeyboardSettingsButton: View {
                 return
             }
             openURL(url) { accepted in
-                if accepted { onOpen() } else { showFallback = true }
+                if !accepted { showFallback = true }
             }
         }
         .alert("Tastatur manuell hinzufügen", isPresented: $showFallback) {
@@ -200,35 +202,78 @@ private struct KeyboardSettingsButton: View {
 
 struct SetupView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scene
+    @State private var permission = AVAudioApplication.shared.recordPermission
+
     var body: some View {
         NavigationStack {
             List {
-                Section("1 · Einrichten") {
+                if !Dictation.shared.installed || permission != .granted {
+                    Section("Vor dem ersten Diktat") {
+                        if !Dictation.shared.installed {
+                            Text(
+                                "Lade zuerst das Modell auf der Startseite. Die Vorbereitung kann einige Minuten dauern."
+                            )
+                        }
+                        if permission == .undetermined {
+                            Button("Mikrofon freigeben", systemImage: "mic") {
+                                Task {
+                                    _ = await AVAudioApplication.requestRecordPermission()
+                                    permission = AVAudioApplication.shared.recordPermission
+                                }
+                            }
+                        } else if permission == .denied {
+                            Text("Erlaube den Mikrofonzugriff in den Einstellungen für WhisperLocal.")
+                            Link(
+                                "App-Einstellungen öffnen",
+                                destination: URL(string: UIApplication.openSettingsURLString)!)
+                        }
+                    }
+                }
+                Section("1 · Deine App-Kurzbefehle") {
+                    Label("2×  Diktat mit Korrektur", systemImage: "waveform")
+                    Label("3×  Diktat als Kurzfassung", systemImage: "text.alignleft")
+                    Text("Beide Kurzbefehle sind vorbereitet. Die Aktionstaste bleibt zum Stummschalten frei.")
+                    ShortcutsLink()
+                }
+                Section("2 · Gesten zuweisen") {
                     Text(
-                        "Lade das Modell. Die erste Vorbereitung kann einige Minuten dauern. Starte danach ein Diktat, um das Mikrofon freizugeben."
+                        "Öffne Einstellungen › Bedienungshilfen › Tippen › Auf Rückseite tippen. Wähle bei Doppeltippen die Korrektur und bei Dreimal tippen die Kurzfassung."
+                    )
+                    DisclosureGroup("Ein Kurzbefehl fehlt in der Liste?") {
+                        Text(
+                            "Öffne oben die Kurzbefehle. Tippe auf „…“ beim gewünschten Eintrag, dann auf „In neuem Kurzbefehl verwenden“. Speichere ihn unter demselben Namen und wähle ihn in den Einstellungen aus."
+                        )
+                    }
+                }
+                Section("3 · Diktieren und einsetzen") {
+                    Text(
+                        "Entsperre das iPhone und lass Live-Aktivitäten zu. Öffne ein Textfeld, tippe hinten und sprich, sobald der Timer läuft."
                     )
                     Text(
-                        "Aktiviere WhisperLocal unter „Tastaturen“. Falls der Eintrag fehlt, öffne Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen. Vollzugriff ist nicht erforderlich."
+                        "Tippe erneut oder pausiere sechs Sekunden. Halte die Dynamic Island für Vorschau, Stopp und Verwerfen gedrückt. Ohne Sprache endet die Aufnahme nach 20 Sekunden, spätestens nach fünf Minuten."
+                    )
+                    Text(
+                        "Nach „Kopiert“ hast du 60 Sekunden. Tippe im Textfeld auf „Einsetzen“. Falls iOS das Kopieren im Hintergrund blockiert, öffne WhisperLocal und tippe auf „Kopieren“."
+                    )
+                    Text(
+                        "Apple Intelligence bearbeitet den Text lokal. Ist das Modell nicht verfügbar, bleibt das Original erhalten."
+                    )
+                }
+                Section("Optional · WhisperLocal-Tastatur") {
+                    Text(
+                        "Aktiviere WhisperLocal unter „Tastaturen“ ohne Vollzugriff. Falls der Eintrag fehlt, öffne Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen."
                     )
                     KeyboardSettingsButton()
-                }
-                Section("2 · Diktieren") {
                     Text(
-                        "Lege den Kurzbefehl „Diktat starten oder stoppen“ auf die Aktionstaste oder ins Kontrollzentrum. Aktiviere dafür Live-Aktivitäten."
-                    )
-                    Text(
-                        "Alternativ starte hier und wechsle zur Ziel-App. Die Aufnahme endet nach 20 Sekunden ohne Sprache, 6 Sekunden Pause oder spätestens nach 5 Minuten."
+                        "Wechsle mit der Globustaste zu WhisperLocal. Tippe auf „Einfügen“ oder während der Aufnahme auf „Nach Stopp einfügen“. Bleibe dazu im selben Feld."
                     )
                 }
-                Section("3 · Einfügen") {
-                    Text(
-                        "Wechsle über die Globustaste zu WhisperLocal. Tippe auf „Einfügen“. Während der Aufnahme kannst du das Einfügen im aktuellen Feld vormerken."
-                    )
-                    Text(
-                        "Korrektur und Kurzfassung verwenden Apple Intelligence auf dem Gerät. Wenn das Modell nicht verfügbar ist, erhältst du das Original."
-                    )
-                }
-            }.navigationTitle("Einrichtung").toolbar { Button("Fertig") { dismiss() } }
+            }
+            .onChange(of: scene) { _, value in
+                if value == .active { permission = AVAudioApplication.shared.recordPermission }
+            }
+            .navigationTitle("Einrichtung").toolbar { Button("Fertig") { dismiss() } }
         }
     }
 }

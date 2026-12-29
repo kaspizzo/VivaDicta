@@ -7,38 +7,101 @@ import WidgetKit
 struct WhisperLocalActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RecordingAttributes.self) { context in
+            // No transcript on the Lock Screen, even when notification previews are enabled.
             HStack {
-                Label("WhisperLocal", systemImage: "waveform").bold()
-                Text(context.state.start, style: .timer).monospacedDigit()
-                StopButton(token: context.attributes.token)
+                StageIcon(stage: context.state.stage)
+                VStack(alignment: .leading) {
+                    Text("WhisperLocal · " + context.attributes.mode).font(.caption).foregroundStyle(.secondary)
+                    if context.state.stage == .recording {
+                        Text(context.attributes.start, style: .timer).monospacedDigit()
+                    } else {
+                        Text(context.state.stage.title).font(.headline)
+                    }
+                }
+                Spacer()
+                if context.state.stage == .recording {
+                    RecordingButtons(token: context.attributes.token)
+                }
             }.padding()
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Diktat", systemImage: "waveform").foregroundStyle(.orange)
+                    HStack {
+                        StageIcon(stage: context.state.stage)
+                        Text(context.attributes.mode).font(.headline)
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    StopButton(token: context.attributes.token)
+                    if context.state.stage == .recording {
+                        Text(context.attributes.start, style: .timer).monospacedDigit()
+                            .frame(width: 56).multilineTextAlignment(.trailing)
+                    }
                 }
-                DynamicIslandExpandedRegion(.center) {
-                    Text(context.state.start, style: .timer).monospacedDigit()
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 8) {
+                        if context.state.stage == .recording {
+                            Text(
+                                context.state.preview.isEmpty
+                                    ? context.state.stage.title : context.state.preview
+                            )
+                            .lineLimit(2).truncationMode(.head).font(.subheadline)
+                            .frame(maxWidth: .infinity, alignment: .leading).privacySensitive()
+                            RecordingButtons(token: context.attributes.token).labelStyle(.titleAndIcon)
+                        } else {
+                            Text(context.state.stage.title).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             } compactLeading: {
-                Image(systemName: "waveform").foregroundStyle(.orange)
+                StageIcon(stage: context.state.stage)
             } compactTrailing: {
-                Text(context.state.start, style: .timer).monospacedDigit().frame(maxWidth: 50)
+                if context.state.stage == .recording {
+                    Text(context.attributes.start, style: .timer).monospacedDigit().frame(width: 46)
+                } else {
+                    Text(context.state.stage.shortLabel).font(.caption2)
+                }
             } minimal: {
-                Image(systemName: "mic.fill").foregroundStyle(.orange)
+                StageIcon(stage: context.state.stage)
             }
         }
     }
 }
 
-private struct StopButton: View {
+extension RecordingAttributes.Stage {
+    fileprivate var shortLabel: String {
+        switch self {
+        case .recording: "REC"
+        case .transcribing, .correcting, .summarizing: "…"
+        case .copied: "Kopiert"
+        case .ready: "Öffnen"
+        case .failed: "Fehler"
+        }
+    }
+}
+
+private struct StageIcon: View {
+    let stage: RecordingAttributes.Stage
+    var body: some View {
+        switch stage {
+        case .recording: Image(systemName: "waveform").foregroundStyle(.orange)
+        case .transcribing, .correcting, .summarizing: Image(systemName: "ellipsis").foregroundStyle(.teal)
+        case .copied: Image(systemName: "checkmark").foregroundStyle(.green)
+        case .ready: Image(systemName: "doc.on.doc").foregroundStyle(.teal)
+        case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)
+        }
+    }
+}
+
+private struct RecordingButtons: View {
     let token: String
     var body: some View {
-        Button(intent: StopRecording(token)) {
-            Label("Stopp", systemImage: "stop.fill")
-        }.buttonStyle(.borderedProminent).tint(.orange)
+        HStack(spacing: 14) {
+            Button(intent: StopRecording(token, discard: true)) {
+                Label("Verwerfen", systemImage: "trash")
+            }.buttonStyle(.bordered).tint(.red)
+            Button(intent: StopRecording(token)) {
+                Label("Stopp", systemImage: "stop.fill")
+            }.buttonStyle(.borderedProminent).tint(.teal)
+        }
     }
 }

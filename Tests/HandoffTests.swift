@@ -1,9 +1,47 @@
 import AVFoundation
+import UIKit
 import XCTest
 
 @testable import WhisperLocal
 
 final class HandoffTests: XCTestCase {
+    func testActivityPreviewIsBoundedAndRemovedWhenRecordingEnds() throws {
+        typealias State = RecordingAttributes.ContentState
+        let text = String(repeating: "Wort ", count: 100) + "Ende"
+        let draft = State(.recording, preview: text)
+        XCTAssertEqual(draft.preview, String(text.suffix(58)))
+        XCTAssertLessThan(try JSONEncoder().encode(draft).count, 1024)
+        let veryLongCharacter = "a" + String(repeating: "\u{301}", count: 900)
+        XCTAssertTrue(State(.recording, preview: veryLongCharacter).preview.isEmpty)
+        for stage: RecordingAttributes.Stage in [
+            .transcribing, .correcting, .summarizing, .copied, .ready, .failed,
+        ] {
+            XCTAssertTrue(State(stage, preview: text).preview.isEmpty)
+        }
+    }
+
+    @MainActor
+    func testClipboardRejectsSilenceAndReplacesOnlyWithResult() throws {
+        let board = UIPasteboard.withUniqueName()
+        defer { UIPasteboard.remove(withName: board.name) }
+        board.string = "Alt"
+        XCTAssertFalse(DictationClipboard.copy(" \n ", to: board))
+        XCTAssertEqual(board.string, "Alt")
+        XCTAssertTrue(DictationClipboard.copy("Hallo du!", to: board))
+        XCTAssertEqual(board.string, "Hallo du!")
+    }
+
+    @MainActor
+    func testActivityControlsAreBoundToOneTake() {
+        let id = UUID().uuidString
+        let stop = StopRecording(id)
+        let cancel = StopRecording(id, discard: true)
+        XCTAssertEqual(stop.token, id)
+        XCTAssertFalse(stop.discard)
+        XCTAssertEqual(cancel.token, id)
+        XCTAssertTrue(cancel.discard)
+    }
+
     func testOnlyCurrentResultInSameDocument() throws {
         let id = UUID()
         let doc = UUID()

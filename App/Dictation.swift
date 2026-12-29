@@ -34,7 +34,9 @@ final class Dictation {
     private let recorder = AudioRecorder()
     private let engine = WhisperEngine(modelStore: ModelStore())
     private let group = AppGroupCoordinator()
-    private var activity: Activity<RecordingAttributes>?
+    private var activityID: String?
+    private(set) var recordingMode: Mode = .correct
+    private(set) var copied = false
     private var clock: Task<Void, Never>?
     private var draft: Task<Void, Never>?
     private var expiry: Task<Void, Never>?
@@ -55,6 +57,7 @@ final class Dictation {
         text = ""
         raw = ""
         status = "Bereit"
+        copied = false
         sharedResult = true
     }
 
@@ -100,7 +103,16 @@ final class Dictation {
         }
     }
 
-    func start(shortcut: Bool = false) async {
+    func toggle(_ requested: Mode? = nil) async -> String {
+        switch phase {
+        case .idle: await start(shortcut: true, requested: requested)
+        case .recording: await finish()
+        default: break
+        }
+        return status
+    }
+
+    func start(shortcut: Bool = false, requested: Mode? = nil) async {
         guard phase == .idle else { return }
         guard installed else {
             status = "Bitte zuerst das Modell in WhisperLocal laden."
@@ -110,7 +122,7 @@ final class Dictation {
             status = "Bitte gib das Mikrofon zuerst in WhisperLocal frei."
             return
         }
-        if !ready {
+        if !ready && !shortcut {
             await setup()
             guard ready, phase == .idle else { return }
         }
@@ -122,19 +134,21 @@ final class Dictation {
             return
         }
 
+        recordingMode = requested ?? mode
         id = UUID()
         clear()
         seconds = 0
         do {
             if ActivityAuthorizationInfo().areActivitiesEnabled {
-                let state = RecordingAttributes.ContentState(start: .now)
-                activity = try? Activity.request(
-                    attributes: RecordingAttributes(token: id.uuidString),
+                let state = RecordingAttributes.ContentState(.recording)
+                activityID = try? Activity.request(
+                    attributes: RecordingAttributes(
+                        token: id.uuidString, start: .now, mode: recordingMode.rawValue),
                     content: ActivityContent(state: state, staleDate: .now.addingTimeInterval(300)),
                     pushType: nil
-                )
+                ).id
             }
-            if shortcut && activity == nil {
+            if shortcut && activityID == nil {
                 phase = .idle
                 status = "Aktiviere Live-Aktivitäten oder starte in der App."
                 return
@@ -145,8 +159,20 @@ final class Dictation {
             status = "Ich höre zu …"
             publish(.recording)
             monitor()
+            // On a cold shortcut launch start capturing before Core ML loads the cached model.
+            // WhisperEngine coalesces this request with any concurrent preview or final decode.
+            if !ready {
+                Task {
+                    do {
+                        try await engine.ensureLoaded()
+                        ready = true
+                    } catch {
+                        // The final decode can retry. No audio leaves the device.
+                    }
+                }
+            }
         } catch {
-            endActivity()
+            await endActivity()
             fail("Mikrofon nicht verfügbar. Starte die Aufnahme in WhisperLocal erneut.")
         }
     }
@@ -178,6 +204,7 @@ final class Dictation {
             }
         }
         draft = Task {
+            var lastPreview = ""
             while !Task.isCancelled, phase == .recording, currentID == id {
                 try? await Task.sleep(for: .milliseconds(1100))
                 guard !Task.isCancelled else { return }
@@ -187,7 +214,13 @@ final class Dictation {
                 {
                     text = HallucinationFilter.strip(sample)
                 }
-                if !Task.isCancelled { publish(.recording) }
+                guard !Task.isCancelled, phase == .recording, currentID == id else { return }
+                publish(.recording)
+                let preview = UIApplication.shared.isProtectedDataAvailable ? text : ""
+                if lastPreview != preview {
+                    lastPreview = preview
+                    await updateActivity(.recording, preview: preview)
+                }
             }
         }
     }
@@ -206,7 +239,6 @@ final class Dictation {
             }
         }
         let samples = recorder.stop()
-        endActivity()
         level = 0
         text = ""
         if cancel {
@@ -215,24 +247,30 @@ final class Dictation {
             status = "Transkribiere …"
             publish(.decoding)
         }
-        await pending?.value
         defer { releaseBackgroundTime() }
         if cancel {
+            await endActivity()
+            await pending?.value
             phase = .idle
             return
         }
         do {
+            await pending?.value
+            await updateActivity(.transcribing)
             let result = try await engine.transcribe(samples: samples, language: languageHint)
             raw = HallucinationFilter.strip(result)
             guard !raw.isEmpty else {
+                await endActivity(.failed)
                 fail("Keine Sprache erkannt.")
                 return
             }
             text = raw
             status = "Diktat bereit"
+            let mode = recordingMode
             if mode != .raw {
                 if SystemLanguageModel.default.availability == .available {
                     status = mode == .summary ? "Fasse zusammen …" : "Korrigiere …"
+                    await updateActivity(mode == .summary ? .summarizing : .correcting)
                     let processor = LLMPostProcessor(timeoutSeconds: 12, summarize: mode == .summary)
                     text = (try? await processor.clean(text: raw)) ?? raw
                     status = text == raw ? "Original beibehalten" : mode.rawValue + " bereit"
@@ -240,10 +278,14 @@ final class Dictation {
                     status = "Apple Intelligence nicht verfügbar · Original"
                 }
             }
-            phase = .idle
             publish(.result)
+            copied = DictationClipboard.copy(text)
+            status += copied ? " · kopiert" : " · in der App kopieren"
+            await endActivity(copied ? .copied : .ready)
+            phase = .idle
             expireSoon()
         } catch {
+            await endActivity(.failed)
             fail("Transkription fehlgeschlagen. Bitte in der App erneut versuchen.")
         }
     }
@@ -251,9 +293,16 @@ final class Dictation {
     func useOriginal() {
         guard phase == .idle, !raw.isEmpty else { return }
         text = raw
-        status = "Original"
+        copied = DictationClipboard.copy(text)
+        status = copied ? "Original · kopiert" : "Original · in der App kopieren"
         publish(.result)
         expireSoon()
+    }
+
+    func copyResult() {
+        guard phase == .idle, let deadline, deadline > .now else { return }
+        copied = DictationClipboard.copy(text)
+        status = copied ? "Kopiert · 60 Sekunden" : "Kopieren fehlgeschlagen"
     }
 
     private func fail(_ message: String) {
@@ -290,14 +339,46 @@ final class Dictation {
         decodingTime = .invalid
     }
 
-    private func endActivity() {
-        if let activity {
-            let target = activity.id
-            Task.detached {
-                let current = Activity<RecordingAttributes>.activities.first { $0.id == target }
-                await current?.end(nil, dismissalPolicy: .immediate)
+    private func updateActivity(_ stage: RecordingAttributes.Stage, preview: String = "") async {
+        guard let activityID else { return }
+        await Self.send(activityID, state: .init(stage, preview: preview), final: false)
+    }
+
+    private func endActivity(_ stage: RecordingAttributes.Stage? = nil) async {
+        guard let activityID else { return }
+        self.activityID = nil
+        await Self.send(activityID, state: stage.map { .init($0) }, final: true)
+    }
+
+    private nonisolated static func send(
+        _ id: String, state: RecordingAttributes.ContentState?, final: Bool
+    ) async {
+        guard let current = Activity<RecordingAttributes>.activities.first(where: { $0.id == id })
+        else { return }
+        let expiry = Date.now.addingTimeInterval(final ? 5 : 320)
+        let content = state.map { ActivityContent(state: $0, staleDate: expiry) }
+        if final {
+            // Ending immediately removes the Dynamic Island before the confirmation is visible.
+            if let content {
+                await current.update(content)
+                try? await Task.sleep(for: .milliseconds(1500))
             }
-            self.activity = nil
+            await current.end(content, dismissalPolicy: state == nil ? .immediate : .after(expiry))
+        } else if let content {
+            await current.update(content)
         }
+    }
+}
+
+@MainActor
+enum DictationClipboard {
+    static func copy(_ text: String, to board: UIPasteboard = .general) -> Bool {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+        let previous = board.changeCount
+        board.setItems(
+            [["public.utf8-plain-text": text]],
+            options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(60)])
+        // Background writes can be refused. Never read the user's clipboard contents.
+        return board.changeCount != previous
     }
 }

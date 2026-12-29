@@ -119,42 +119,55 @@ private final class KeyboardState {
 private struct KeyboardPanel: View {
     let state: KeyboardState
     let action: (Key) -> Void
+    @Environment(\.colorScheme) private var scheme
     @State private var shift = false
     @State private var numeric = false
-    private let digits = ["1234567890", "-/:;()€&@„“", ".,?!'#+"].map { $0.map(String.init) }
+    @State private var symbols = false
+    private let digits = ["1234567890", "-/:;()€&@„“", ".,?!'"].map { $0.map(String.init) }
+    private let extra = ["[]{}#%^*+=", "_\\|~<>$£¥•", ".,?!'"].map { $0.map(String.init) }
+
+    private var rows: [[String]] {
+        numeric ? (symbols ? extra : digits) : GermanLayout.iPhoneRows
+    }
 
     var body: some View {
-        VStack(spacing: 5) {
-            HStack {
+        VStack(spacing: 7) {
+            HStack(spacing: 8) {
+                Image(systemName: "waveform").foregroundStyle(.teal).font(.title3)
                 if let item = state.item {
                     Text(
                         item.text.isEmpty
-                            ? (item.phase == .recording ? "Aufnahme läuft …" : "Verarbeite …") : item.text
+                            ? (item.phase == .recording ? "Ich höre zu …" : "Verarbeite …") : item.text
                     )
                     .lineLimit(2).truncationMode(.head).font(.footnote).privacySensitive()
-                    Spacer()
+                    Spacer(minLength: 0)
                     if item.phase != .failed {
                         Button(
                             item.phase == .result
                                 ? "Einfügen" : state.pending == nil ? "Nach Stopp einfügen" : "Abbrechen"
-                        ) {
-                            action(.apply)
-                        }.buttonStyle(.borderedProminent).font(.footnote)
+                        ) { action(.apply) }
+                        .buttonStyle(.borderedProminent).font(.footnote.bold()).lineLimit(1)
+                        .minimumScaleFactor(0.75).layoutPriority(1)
+                        .tint(Color(red: 0.02, green: 0.42, blue: 0.41))
                     }
                 } else {
-                    Label("Diktat per Aktionstaste oder in WhisperLocal starten", systemImage: "waveform")
-                        .font(.footnote).foregroundStyle(.secondary)
+                    Text("Diktat per Kurzbefehl oder in WhisperLocal starten")
+                        .font(.footnote).lineLimit(2).foregroundStyle(.secondary)
                 }
-            }.frame(height: 52).padding(.horizontal, 6)
-            ForEach((numeric ? digits : GermanLayout.iPhoneRows).enumerated(), id: \.offset) { index, row in
+            }.frame(height: 44).padding(.horizontal, 6)
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                 HStack(spacing: 4) {
                     if index == 2 {
-                        Button(
-                            shift ? "Kleinbuchstaben" : "Großbuchstaben",
-                            systemImage: shift ? "shift.fill" : "shift"
-                        ) {
-                            shift.toggle()
-                        }.labelStyle(.iconOnly)
+                        if numeric {
+                            Button(symbols ? "123" : "#+=") { symbols.toggle() }
+                                .font(.callout).buttonStyle(KeyStyle(special: true)).frame(width: 50)
+                        } else {
+                            Button(
+                                shift ? "Kleinbuchstaben" : "Großbuchstaben",
+                                systemImage: shift ? "shift.fill" : "shift"
+                            ) { shift.toggle() }
+                            .labelStyle(.iconOnly).buttonStyle(KeyStyle(special: !shift)).frame(width: 44)
+                        }
                     }
                     ForEach(row, id: \.self) { value in
                         let output = shift ? value.uppercased() : value
@@ -164,30 +177,46 @@ private struct KeyboardPanel: View {
                         }
                     }
                     if index == 2 {
-                        Button("Löschen", systemImage: "delete.left") { action(.delete) }.labelStyle(.iconOnly)
+                        Button("Löschen", systemImage: "delete.left") { action(.delete) }
+                            .buttonRepeatBehavior(.enabled)
+                            .labelStyle(.iconOnly).buttonStyle(KeyStyle(special: true)).frame(width: 44)
                     }
-                }
+                }.font(.system(size: shift ? 21 : 23))
             }
             HStack(spacing: 4) {
-                Button("Tastatur wechseln", systemImage: "globe") { action(.next) }.labelStyle(.iconOnly)
                 Button(numeric ? "ABC" : "123") {
                     numeric.toggle()
                     shift = false
-                }
-                Button("ß") { action(.character("ß")) }
-                Button("Leerzeichen") { action(.character(" ")) }.frame(minWidth: 118)
-                Button(".") { action(.character(".")) }
-                Button("Neue Zeile", systemImage: "return") { action(.character("\n")) }.labelStyle(.iconOnly)
-            }
-        }.buttonStyle(KeyStyle()).tint(.teal).padding(5)
+                    symbols = false
+                }.frame(width: 48)
+                Button("Tastatur wechseln", systemImage: "globe") { action(.next) }
+                    .labelStyle(.iconOnly).frame(width: 36)
+                Button("ß") { action(.character("ß")) }.buttonStyle(KeyStyle()).frame(width: 30)
+                Button("Leerzeichen") { action(.character(" ")) }.buttonStyle(KeyStyle())
+                Button(".") { action(.character(".")) }.buttonStyle(KeyStyle()).frame(width: 30)
+                Button("Neue Zeile", systemImage: "return") { action(.character("\n")) }
+                    .labelStyle(.iconOnly).frame(width: 60)
+            }.font(.body).buttonStyle(KeyStyle(special: true))
+        }
+        .buttonStyle(KeyStyle()).padding(.horizontal, 4).padding(.bottom, 7)
+        .background(
+            scheme == .dark
+                ? Color(red: 0.08, green: 0.19, blue: 0.20) : Color(red: 0.82, green: 0.92, blue: 0.92))
     }
 }
 
 private struct KeyStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var scheme
+    var special = false
     func makeBody(configuration: Configuration) -> some View {
+        let dark = scheme == .dark
+        let key = dark ? Color(white: 0.32) : .white
+        let function = dark ? Color(white: 0.21) : Color(red: 0.65, green: 0.78, blue: 0.79)
         configuration.label.lineLimit(1).minimumScaleFactor(0.65)
+            .foregroundStyle(dark ? .white : .black)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.background.opacity(configuration.isPressed ? 0.3 : 0.9), in: .rect(cornerRadius: 6))
+            .background((special != configuration.isPressed) ? function : key, in: .rect(cornerRadius: 8))
+            .shadow(color: .black.opacity(0.20), radius: 0.4, y: 1)
             .contentShape(.rect)
     }
 }

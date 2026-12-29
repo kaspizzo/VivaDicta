@@ -1,6 +1,6 @@
 # WhisperLocal für iPhone
 
-WhisperLocal diktiert in Deutsch oder Englisch und fügt den Text über eine iOS-Tastatur ins aktuelle Feld ein. Die App verwendet WhisperKit lokal. Für Korrektur und Kurzfassung nutzt sie das Sprachmodell von Apple auf dem Gerät.
+WhisperLocal diktiert in Deutsch oder Englisch und kopiert den Text für 60 Sekunden in die lokale Zwischenablage. Du kannst die Apple-Tastatur weiterverwenden. Die App verwendet WhisperKit lokal. Für Korrektur und Kurzfassung nutzt sie das Sprachmodell von Apple auf dem Gerät.
 
 Dieses Projekt ist ein eigenständiger, stark reduzierter Fork von [VivaDicta](https://github.com/n0an/VivaDicta/tree/e729685f97922fb55749f579543a662e9b177771). Die Sprachverarbeitung, der Geräuschfilter und die Anredeprüfung stammen aus [WhisperLocal für Mac](https://github.com/kaspizzo/WhisperLocal/tree/b3b92d3). Änderungen am Mac-Projekt werden nicht automatisch übernommen.
 
@@ -9,26 +9,27 @@ Dieses Projekt ist ein eigenständiger, stark reduzierter Fork von [VivaDicta](h
 1. Öffne [WhisperLocal.xcodeproj](WhisperLocal.xcodeproj) in Xcode mit dem iOS-26-SDK oder neuer. Wähle das Schema **WhisperLocal**. Für ein Gerät brauchst du iOS 26 oder neuer und ein Entwicklungsteam mit App-Groups-Unterstützung.
 2. Wähle unter **Signing & Capabilities** dasselbe Team für WhisperLocal, WhisperKeyboard und WhisperActivity. Registriere für App und Tastatur die gemeinsame Gruppe `group.io.github.kaspizzo.WhisperLocalIOS`. Für eigene Kennungen ändere die Projekteinstellung `BASE_ID`. Die Gruppe ist `group.$(BASE_ID)`.
 3. Installiere die App über Xcode. Tippe auf **Modell laden**. WhisperKit lädt einmalig das mehrsprachige Modell `large-v3-v20240930_626MB` und den Tokenizer von Hugging Face. Die erste Vorbereitung kann einige Minuten dauern. Lass die App geöffnet, bis „Bereit“ erscheint. Starte das erste Diktat in der App, um das Mikrofon freizugeben.
-4. Tippe unter **In anderen Apps diktieren** auf **Einstellungen öffnen**. Aktiviere WhisperLocal unter **Tastaturen**. Über das Fragezeichen kannst du die Einstellungen später erneut öffnen. Falls der Eintrag fehlt, wähle **Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen › WhisperLocal**. Die Erweiterung fordert keinen Vollzugriff an.
-5. Lege optional **Diktat starten oder stoppen** in Kurzbefehle auf die Aktionstaste oder ins Kontrollzentrum. Für den Start per Kurzbefehl benötigt die App Live-Aktivitäten und ein entsperrtes Gerät.
+4. Tippe auf **Kurzbefehle einrichten** oder auf das Fragezeichen. Die App stellt **Diktat mit Korrektur** und **Diktat als Kurzfassung** bereit. Für den Start per Kurzbefehl brauchst du Live-Aktivitäten und ein entsperrtes iPhone.
+5. Öffne **Einstellungen › Bedienungshilfen › Tippen › Auf Rückseite tippen**. Wähle für **Doppeltippen** die Korrektur und für **Dreimal tippen** die Kurzfassung. Die Aktionstaste bleibt frei. Fehlt ein Eintrag, öffne über die Einrichtung die App-Kurzbefehle, tippe beim gewünschten Eintrag auf **… › In neuem Kurzbefehl verwenden** und speichere ihn. Wähle ihn dann in den Einstellungen aus.
 
 ## Diktieren
 
-Wähle **Wörtlich**, **Korrektur** oder **Kurzfassung**. Deutsch ist voreingestellt. Englisch und automatische Spracherkennung sind ebenfalls verfügbar.
-
-- Starte über die App oder den Kurzbefehl. Die Haupt-App übernimmt das Mikrofon. Du kannst während der Aufnahme zur Ziel-App wechseln. Wenn iOS den Hintergrundstart verweigert, starte direkt in WhisperLocal.
-- Wechsle im Textfeld über die Globustaste zu WhisperLocal. Du siehst eine vorläufige Vorschau der letzten zehn Sekunden. **Nach Stopp einfügen** merkt das aktuelle Feld vor. Ein Feld- oder Auswahlwechsel hebt die Vormerkung auf. Alternativ tippst du beim fertigen Text auf **Einfügen**.
-- Beende mit **Fertig**, der Live-Aktivität oder erneut mit dem Kurzbefehl. Die App wartet anfangs 20 Sekunden und nach Sprachbeginn sechs Sekunden auf weitere Sprache. Nach fünf Minuten endet die Aufnahme.
+- Öffne ein Textfeld. Tippe hinten zweimal für Korrektur oder dreimal für eine Kurzfassung. Sprich, sobald der Timer läuft. Die Geste legt den Modus für diese Aufnahme fest. Für Aufnahmen in der App kannst du auch **Wörtlich** auswählen.
+- Halte die Dynamic Island gedrückt, um die jüngsten Wörter zu sehen. Tippe auf **Stopp** oder **Verwerfen**. Du kannst auch erneut die Geste verwenden. Nach 20 Sekunden ohne Sprache, sechs Sekunden Sprechpause oder fünf Minuten Gesamtdauer endet die Aufnahme automatisch.
 - Whisper verarbeitet zum Schluss das ganze Diktat. Erst dann erfolgt die optionale Textbearbeitung. Wenn Apple Intelligence fehlt, zu lange braucht oder die Anredeprüfung anschlägt, bleibt das Original erhalten. Mit **Original** lässt sich eine Bearbeitung zurücknehmen.
+- Sobald **Kopiert** erscheint, tippe im Textfeld auf **Einsetzen**. Wenn iOS den Hintergrundstart oder die Zwischenablage einschränkt, starte das Diktat in WhisperLocal bzw. tippe dort auf **Kopieren**.
 
-iOS kann eigene Tastaturen in einzelnen Apps oder Feldern sperren. Als Ausweichmöglichkeit kopiert **Kopieren** den Text für 60 Sekunden in die lokale Zwischenablage. Es gibt keinen automatischen Versand.
+### Optionale Tastatur
+
+Aktiviere die Erweiterung über die Einrichtung in der App oder über **Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen › WhisperLocal**. Sie benötigt keinen Vollzugriff. Wechsle im Textfeld mit der Globustaste zu WhisperLocal. Du siehst eine vorläufige Vorschau der letzten zehn Sekunden. **Nach Stopp einfügen** merkt das aktuelle Feld vor. Ein Feld- oder Auswahlwechsel hebt die Vormerkung auf. Alternativ tippst du beim fertigen Text auf **Einfügen**. Einzelne Apps oder Felder können eigene Tastaturen sperren.
 
 ## Datenschutz
 
 - Die App hält Audio nur im Arbeitsspeicher. Sie führt keinen Diktatverlauf und verwendet weder Cloud-KI noch Anmeldungen, Telemetrie oder externe Update-Dienste.
 - Die Tastatur liest nur den aktuellen Übergabestand der App Group. Zum Einfügen nutzt sie den Textkontext für Leerzeichen. Sie schreibt keine Tastenanschläge in den gemeinsamen Speicher.
 - Die App überschreibt eine einzelne, mit iOS-Dateischutz versehene Cache-Datei für Vorschau und Ergebnis. Die Tastatur verwirft Einträge nach 60 Sekunden. Wenn iOS die Haupt-App anhält, wird die Datei gegebenenfalls erst beim nächsten Aktivieren gelöscht. **Löschen** entfernt das Ergebnis in der App und der gemeinsamen Ablage.
-- Die Live-Aktivität zeigt Aufnahmezeit und Stoppknopf. Diktattext erscheint dort nicht.
+- Die erweiterte Dynamic Island zeigt während der Aufnahme bis zu 58 Zeichen der Vorschau. Die Sperrbildschirmansicht enthält keinen Diktattext.
+- Ein fertiges Diktat ersetzt den bisherigen Inhalt der Zwischenablage. Die Kopie ist auf dieses Gerät beschränkt und läuft nach 60 Sekunden ab. Andere Apps können sie beim Einsetzen erhalten. **Löschen** in der App entfernt die separate Kopie in der Zwischenablage nicht. Abgebrochene und leere Diktate werden nicht kopiert.
 
 ## Prüfen
 
