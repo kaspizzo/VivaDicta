@@ -11,34 +11,42 @@
         static let system = RecordingAudioSession(
             activate: configure, deactivate: release,
             preferInputOnly: {
-                // Keep the active session. Ask only for input on the queue retry.
-                try AVAudioSession.sharedInstance().setCategory(
-                    .record, mode: .measurement, options: [.allowBluetoothHFP])
+                // Do not reactivate a session that already succeeded.
+                try setCategory(.retry, on: AVAudioSession.sharedInstance())
             })
 
         enum Profile: String {
             case foreground, background, retry
 
+            // The input queue never needs playback, including when iOS rejected
+            // the first activation itself with cannotStartPlaying (!pla).
+            var category: AVAudioSession.Category { self == .retry ? .record : .playAndRecord }
+            var mode: AVAudioSession.Mode { self == .retry ? .measurement : .default }
+
             var options: AVAudioSession.CategoryOptions {
                 switch self {
                 case .foreground: [.allowBluetoothHFP, .bluetoothHighQualityRecording]
                 case .background: [.mixWithOthers, .allowBluetoothHFP]
-                case .retry: [.mixWithOthers, .allowBluetoothHFP]
+                case .retry: [.allowBluetoothHFP]
                 }
+            }
+        }
+
+        private static func setCategory(_ profile: Profile, on session: AVAudioSession) throws {
+            let options = profile.options
+            do {
+                try session.setCategory(profile.category, mode: profile.mode, options: options)
+            } catch {
+                guard options.contains(.bluetoothHighQualityRecording) else { throw error }
+                try session.setCategory(
+                    profile.category, mode: profile.mode,
+                    options: options.subtracting(.bluetoothHighQualityRecording))
             }
         }
 
         private static func configure(_ profile: Profile) throws {
             let session = AVAudioSession.sharedInstance()
-            let options = profile.options
-            do {
-                try session.setCategory(.playAndRecord, mode: .default, options: options)
-            } catch {
-                guard options.contains(.bluetoothHighQualityRecording) else { throw error }
-                try session.setCategory(
-                    .playAndRecord, mode: .default,
-                    options: options.subtracting(.bluetoothHighQualityRecording))
-            }
+            try setCategory(profile, on: session)
             try session.setActive(true)
         }
 

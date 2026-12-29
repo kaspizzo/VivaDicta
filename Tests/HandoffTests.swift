@@ -100,8 +100,15 @@ final class HandoffTests: XCTestCase {
         let session = RecordingAudioSession(
             activate: { profile in
                 attempts.append(profile)
-                if profile == .background { throw NSError(domain: NSOSStatusErrorDomain, code: 561_015_905) }
-                XCTAssertTrue(profile.options.contains(.mixWithOthers))
+                // Reproduce the device's rejection of playback, independent of the attempt number.
+                if profile.category == .playAndRecord {
+                    throw NSError(
+                        domain: NSOSStatusErrorDomain,
+                        code: AVAudioSession.ErrorCode.cannotStartPlaying.rawValue)
+                }
+                XCTAssertEqual(profile.category, .record)
+                XCTAssertEqual(profile.mode, .measurement)
+                XCTAssertFalse(profile.options.contains(.mixWithOthers))
                 XCTAssertTrue(profile.options.contains(.allowBluetoothHFP))
                 XCTAssertFalse(profile.options.contains(.bluetoothHighQualityRecording))
             }, deactivate: { XCTFail("No active session to release before a successful retry") })
@@ -115,6 +122,34 @@ final class HandoffTests: XCTestCase {
             return false
         }
         XCTAssertEqual(attempts, [.background, .retry])
+    }
+
+    @MainActor
+    func testDeniedBackgroundActivationsNeverRecordWithoutForegroundConsent() async throws {
+        var attempts: [RecordingAudioSession.Profile] = []
+        var prompts = 0
+        let session = RecordingAudioSession(
+            activate: { profile in
+                attempts.append(profile)
+                throw NSError(domain: NSOSStatusErrorDomain, code: 561_015_905)
+            }, deactivate: { XCTFail("No session was activated") })
+        do {
+            try await MicrophoneStart.run(
+                background: true, session: session,
+                start: { _ in
+                    XCTFail("No microphone start without a session")
+                }
+            ) {
+                prompts += 1
+                return false
+            }
+            XCTFail("Expected iOS rejection")
+        } catch let failure as MicrophoneFailure {
+            XCTAssertEqual(failure.step, .session)
+            XCTAssertEqual(failure.code, AVAudioSession.ErrorCode.cannotStartPlaying.rawValue)
+        }
+        XCTAssertEqual(attempts.map(\.category), [.playAndRecord, .record])
+        XCTAssertEqual(prompts, 1)
     }
 
     @MainActor

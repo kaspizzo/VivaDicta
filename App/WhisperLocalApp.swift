@@ -273,7 +273,7 @@ struct SetupView: View {
                 }
                 Section("3 · Diktieren und einsetzen") {
                     Text(
-                        "Entsperre das iPhone und lass Live-Aktivitäten zu. Öffne ein Textfeld und tippe hinten. Falls beide Mikrofonstarts im Hintergrund scheitern, kann sich WhisperLocal öffnen. Sprich, sobald der Timer läuft. Du kannst dann zurück zur Ziel-App wechseln."
+                        "Entsperre das iPhone und lass Live-Aktivitäten zu. Öffne ein Textfeld und tippe hinten. Falls beide Mikrofonstarts im Hintergrund scheitern, fragt iOS vor dem Wechsel zu WhisperLocal nach. Mit „Abbrechen“ bleibst du in deiner App. Sprich, sobald der Timer läuft. Du kannst dann zurück zur Ziel-App wechseln."
                     )
                     Text(
                         "Tippe erneut oder pausiere sechs Sekunden. In der Dynamic Island siehst du die letzten Wörter. Halte sie für eine längere Vorschau, Stopp und Verwerfen gedrückt. Ohne Sprache endet die Aufnahme nach 20 Sekunden, spätestens nach fünf Minuten."

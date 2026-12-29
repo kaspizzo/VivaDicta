@@ -16,7 +16,8 @@ extension AudioRecordingIntent {
                 if UIApplication.shared.applicationState != .active {
                     guard systemContext.currentMode.canContinueInForeground else { return false }
                     try await continueInForeground(
-                        "WhisperLocal zum Starten des Mikrofons öffnen?", alwaysConfirm: false)
+                        "iOS hat das Mikrofon im Hintergrund blockiert. WhisperLocal zum Diktieren öffnen?",
+                        alwaysConfirm: true)
                 }
                 // Scene activation may follow completion of the transition.
                 for _ in 0..<40 {
