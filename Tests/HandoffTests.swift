@@ -1,6 +1,7 @@
 import AVFoundation
 import AppIntents
 import UIKit
+import UniformTypeIdentifiers
 import XCTest
 
 @testable import WhisperLocal
@@ -317,6 +318,31 @@ final class HandoffTests: XCTestCase {
         XCTAssertEqual(State(.ready).displayStage(stale: true), .expired)
     }
 
+    func testCopyCountdownIsOnlyAvailableWhileActionIsValid() {
+        typealias State = RecordingAttributes.ContentState
+        let date = Date.now.addingTimeInterval(60)
+        for stage: RecordingAttributes.Stage in [.ready, .openToCopy] {
+            let item = State(stage, preview: "Test", expires: date)
+            XCTAssertTrue(stage.needsCopy)
+            XCTAssertEqual(item.expires, date)
+            XCTAssertTrue(item.preview.isEmpty)
+            XCTAssertEqual(item.displayStage(stale: true), .expired)
+        }
+        for stage: RecordingAttributes.Stage in [
+            .starting, .recording, .transcribing, .correcting, .summarizing, .copied, .expired, .failed,
+        ] {
+            XCTAssertFalse(stage.needsCopy)
+            XCTAssertNil(State(stage, expires: date).expires)
+        }
+    }
+
+    @MainActor
+    func testCopyButtonBelongsToOneTakeAndIsPrivate() {
+        let id = UUID().uuidString
+        XCTAssertEqual(CopyDictation(id).token, id)
+        XCTAssertFalse(CopyDictation.isDiscoverable)
+    }
+
     func testCompactPreviewUsesNewestWordsAndClearsAfterStop() {
         typealias State = RecordingAttributes.ContentState
         XCTAssertEqual(State(.recording, preview: "heute um zehn Uhr.  ").compactPreview, "zehn Uhr.")
@@ -393,6 +419,10 @@ final class HandoffTests: XCTestCase {
         XCTAssertEqual(board.string, "Alt")
         let copied = await DictationClipboard.copy("Hallo du!", to: board)
         XCTAssertTrue(copied)
+        XCTAssertEqual(board.numberOfItems, 1)
+        XCTAssertTrue(board.hasStrings)
+        XCTAssertTrue(board.types.contains(UTType.utf8PlainText.identifier))
+        XCTAssertTrue(board.types.contains(UTType.plainText.identifier))
         XCTAssertEqual(board.string, "Hallo du!")
     }
 

@@ -13,7 +13,10 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
     let mode: String
 
     enum Stage: String, Codable, Hashable, Sendable {
-        case starting, recording, transcribing, correcting, summarizing, copied, ready, expired, failed
+        case starting, recording, transcribing, correcting, summarizing, copied, ready, openToCopy, expired,
+            failed
+
+        var needsCopy: Bool { self == .ready || self == .openToCopy }
 
         var title: String {
             switch self {
@@ -22,8 +25,9 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
             case .transcribing: "Transkribiere …"
             case .correcting: "Korrigiere …"
             case .summarizing: "Fasse zusammen …"
-            case .copied: "Kopiert · 60 Sek."
-            case .ready: "Zum Kopieren tippen"
+            case .copied: "Kopiert"
+            case .ready: "Diktat fertig"
+            case .openToCopy: "In der App kopieren"
             case .expired: "Diktat abgelaufen"
             case .failed: "Kein Diktat · App öffnen"
             }
@@ -34,6 +38,7 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
         let stage: Stage
         let preview: String
         let start: Date
+        let expires: Date?
 
         /// One or two recent words beside the camera. Never display a stale transcript.
         var compactPreview: String {
@@ -48,12 +53,13 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
         }
 
         func displayStage(stale: Bool) -> Stage {
-            if stale && stage == .ready { return .expired }
+            if stale && stage.needsCopy { return .expired }
             if stale && (stage == .starting || stage == .recording) { return .failed }
             return stage
         }
 
-        init(_ stage: Stage, preview: String = "", start: Date = .now) {
+        init(_ stage: Stage, preview: String = "", start: Date = .now, expires: Date? = nil) {
+            self.expires = stage.needsCopy ? expires : nil
             self.start = start
             self.stage = stage
             // Live Activities share a 4 KB budget. Bound bytes as well as visible characters.
@@ -91,6 +97,24 @@ struct StopRecording: LiveActivityIntent, AudioRecordingIntent {
         #if MAIN_APP
             let controller = Dictation.shared
             if controller.id.uuidString == token { await controller.finish(cancel: discard, source: .island) }
+        #endif
+        return .result()
+    }
+}
+
+/// The widget sends only the take identifier. Only the authenticated app writes to the pasteboard.
+struct CopyDictation: LiveActivityIntent {
+    static let title: LocalizedStringResource = "Diktat kopieren"
+    static let isDiscoverable = false
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    @Parameter(title: "Aufnahme") var token: String
+    init() {}
+    init(_ token: String) { self.token = token }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if MAIN_APP
+            await Dictation.shared.copyFromIsland(token: token)
         #endif
         return .result()
     }

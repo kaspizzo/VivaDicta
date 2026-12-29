@@ -4,6 +4,7 @@ import FoundationModels
 import Observation
 import Speech
 import UIKit
+import UniformTypeIdentifiers
 import os
 
 enum Mode: String, CaseIterable {
@@ -38,6 +39,7 @@ final class Dictation {
     private let group = AppGroupCoordinator()
     private var activityID: String?
     private var copyActivityID: String?
+    private var confirmation: Task<Void, Never>?
     private var cancelStart = false
     private var automaticStop: ContinuousClock.Instant?
     enum StopSource: String { case app, shortcut, keyboard, island, automatic, interruption }
@@ -77,19 +79,34 @@ final class Dictation {
 
     init() {
         try? group.prepareKeyboard()
-        // A Live Activity can survive termination of its owning process. Only end
-        // activities already present at launch, never one created by a new shortcut.
-        let abandoned = Activity<RecordingAttributes>.activities.map(\.id)
+        // A pending copy can outlive the app. Keep only the matching, unexpired take.
+        let existing = Activity<RecordingAttributes>.activities
+        let saved = group.read()
+        if let saved, saved.phase == .result,
+            let activity = existing.first(where: {
+                $0.attributes.token == saved.id.uuidString && $0.content.state.stage.needsCopy
+            })
+        {
+            id = saved.id
+            text = saved.text
+            raw = saved.text
+            status = "Diktat fertig"
+            copyActivityID = activity.id
+            expireSoon(until: saved.expires)
+        }
+        let abandoned = existing.map(\.id).filter { $0 != copyActivityID }
         if !abandoned.isEmpty {
             Task {
                 for id in abandoned { await Self.send(id, state: nil, final: true) }
             }
         }
         // Remove an abandoned result after an earlier suspension or crash.
-        if group.read() == nil { group.clear() }
+        if saved == nil { group.clear() }
     }
 
     func clear() {
+        confirmation?.cancel()
+        confirmation = nil
         dismissCopyActivity()
         expiry?.cancel()
         deadline = nil
@@ -127,6 +144,7 @@ final class Dictation {
                 raw = saved.text
                 expireSoon(until: saved.expires)
                 let confirmed = await DictationClipboard.copy(saved.text)
+                UserDefaults.standard.set(confirmed, forKey: "lastCopyConfirmed")
                 guard id == saved.id, deadline == saved.expires else { return }
                 copied = confirmed
                 status = confirmed ? "Kopiert · 60 Sekunden" : "Kopie nicht bestätigt"
@@ -164,7 +182,9 @@ final class Dictation {
     private(set) var loadStart = Date()
 
     func prepareOnOpen() async {
-        guard installed, !ready, phase == .idle, UIApplication.shared.applicationState == .active else {
+        guard installed, !ready, phase == .idle, copyActivityID == nil,
+            UIApplication.shared.applicationState == .active
+        else {
             return
         }
         await setup(allowDownload: false)
@@ -494,7 +514,8 @@ final class Dictation {
                     status = "Apple Intelligence nicht verfügbar · Original"
                 }
             }
-            publish(.result)
+            let expiration = Date.now.addingTimeInterval(60)
+            publish(.result, expires: expiration)
             copied = await DictationClipboard.copy(text)
             UserDefaults.standard.set(copied, forKey: "lastCopyConfirmed")
             UserDefaults.standard.set(sharedResult, forKey: "lastKeyboardHandoff")
@@ -503,7 +524,7 @@ final class Dictation {
                 status += " · kopiert"
                 await endActivity(.copied)
                 phase = .idle
-                expireSoon()
+                expireSoon(until: expiration)
             } else {
                 // A failed clipboard write must not hide a successful keyboard handoff.
                 // Keep one explicit, take-bound copy action available while the result is valid.
@@ -511,9 +532,11 @@ final class Dictation {
                 copyActivityID = activityID
                 activityID = nil
                 phase = .idle
-                expireSoon()
-                if let copyActivityID, let deadline {
-                    await Self.send(copyActivityID, state: .init(.ready), final: false, staleDate: deadline)
+                expireSoon(until: expiration)
+                if let copyActivityID {
+                    await Self.send(
+                        copyActivityID, state: .init(.ready, expires: expiration), final: false,
+                        staleDate: expiration)
                 }
             }
         } catch {
@@ -535,15 +558,31 @@ final class Dictation {
         await copyResult()
     }
 
-    func copyResult() async {
-        guard phase == .idle, let deadline, deadline > .now else { return }
+    func copyFromIsland(token: String) async {
+        guard copyActivityID != nil, id.uuidString == token else { return }
+        await copyResult(fromIsland: true)
+    }
+
+    private var copying = false
+    func copyResult(fromIsland: Bool = false) async {
+        guard !copying, phase == .idle, let deadline, deadline > .now else { return }
+        copying = true
+        defer { copying = false }
         let take = id
         let content = text
         let confirmed = await DictationClipboard.copy(content)
         guard id == take, phase == .idle, text == content, self.deadline == deadline else { return }
         copied = confirmed
+        UserDefaults.standard.set(confirmed, forKey: "lastCopyConfirmed")
         status = copied ? "Kopiert · 60 Sekunden" : "Kopie nicht bestätigt"
-        if copied { dismissCopyActivity() }
+        guard let copyActivityID else { return }
+        if confirmed {
+            self.copyActivityID = nil
+            await showCopied(copyActivityID)
+        } else if fromIsland {
+            await Self.send(
+                copyActivityID, state: .init(.openToCopy, expires: deadline), final: false, staleDate: deadline)
+        }
     }
 
     private func dismissCopyActivity() {
@@ -561,10 +600,10 @@ final class Dictation {
         expireSoon()
     }
 
-    private func publish(_ state: Handoff.Phase) {
+    private func publish(_ state: Handoff.Phase, expires: Date = .now.addingTimeInterval(60)) {
         let value = Handoff(
             id: id, phase: state, text: state == .failed ? status : (state == .decoding ? "" : text),
-            expires: .now.addingTimeInterval(60))
+            expires: expires)
         do {
             try group.publish(value)
             sharedResult = true
@@ -596,7 +635,25 @@ final class Dictation {
     private func endActivity(_ stage: RecordingAttributes.Stage? = nil) async {
         guard let activityID else { return }
         self.activityID = nil
-        await Self.send(activityID, state: stage.map { .init($0) }, final: true)
+        if stage == .copied {
+            await showCopied(activityID)
+        } else {
+            await Self.send(activityID, state: stage.map { .init($0) }, final: true)
+        }
+    }
+
+    /// The shortcut and the copy button must return as soon as the copy is complete.
+    /// Keep the checkmark visible independently, ending it early on the next take.
+    private func showCopied(_ identifier: String) async {
+        confirmation?.cancel()
+        let application = UIApplication.shared
+        let time = application.beginBackgroundTask(withName: "Kopierbestätigung")
+        await Self.send(identifier, state: .init(.copied), final: false, staleDate: .now.addingTimeInterval(5))
+        confirmation = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            await Self.send(identifier, state: nil, final: true)
+            if time != .invalid { application.endBackgroundTask(time) }
+        }
     }
 
     private nonisolated static func send(
@@ -629,7 +686,7 @@ enum DictationClipboard {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
         let previous = board.changeCount
         board.setItems(
-            [["public.utf8-plain-text": text]],
+            [[UTType.utf8PlainText.identifier: text, UTType.plainText.identifier: text]],
             options: [.localOnly: true, .expirationDate: Date.now.addingTimeInterval(60)])
         return await confirmWrite(previous: previous) { board.changeCount }
     }

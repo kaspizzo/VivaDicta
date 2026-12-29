@@ -122,7 +122,7 @@ struct DictationView: View {
                         }.buttonStyle(.bordered)
                         Text(
                             model.copied
-                                ? "Im Textfeld auf „Einsetzen“ tippen. Die Kopie bleibt 60 Sekunden auf diesem iPhone."
+                                ? "60 Sekunden verfügbar. Fehlt der Vorschlag der Apple-Tastatur, tippe auf den Cursor und dann auf „Einsetzen“."
                                 : "Tippe auf „Kopieren“ und dann im Textfeld auf „Einsetzen“."
                         )
                         .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -279,7 +279,10 @@ struct SetupView: View {
                         "Tippe erneut oder pausiere sechs Sekunden. In der Dynamic Island siehst du die letzten Wörter. Halte sie für eine längere Vorschau, Stopp und Verwerfen gedrückt. Ohne Sprache endet die Aufnahme nach 20 Sekunden, spätestens nach fünf Minuten."
                     )
                     Text(
-                        "Nach „Kopiert“ hast du 60 Sekunden. Tippe im Textfeld auf „Einsetzen“. Steht oben „Kopieren“, tippe auf die Dynamic Island. WhisperLocal öffnet sich und kopiert das Ergebnis. Kehre zum Textfeld zurück."
+                        "Grün bedeutet „Kopiert“. Fehlt der Vorschlag der Apple-Tastatur, tippe in der Notiz auf den Cursor und dann auf „Einsetzen“. Die Kopie bleibt 60 Sekunden auf diesem iPhone."
+                    )
+                    Text(
+                        "Bei „Kopieren“ die Dynamic Island gedrückt halten und „Text kopieren“ wählen. Falls iOS den Zugriff blockiert, tippe auf „In der App kopieren“ und kehre danach zum Textfeld zurück."
                     )
                     Text(
                         "Apple Intelligence bearbeitet den Text lokal. Ist das Modell nicht verfügbar, bleibt das Original erhalten."
