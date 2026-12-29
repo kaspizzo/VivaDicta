@@ -1,14 +1,51 @@
 import AppIntents
+import UIKit
+
+private struct DictationError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+extension AudioRecordingIntent {
+    @MainActor
+    fileprivate func runDictation(_ mode: Mode? = nil) async throws {
+        let controller = Dictation.shared
+        switch controller.phase {
+        case .idle:
+            await controller.start(requested: mode) {
+                if UIApplication.shared.applicationState != .active {
+                    guard systemContext.currentMode.canContinueInForeground else { return false }
+                    try await continueInForeground(
+                        "WhisperLocal zum Starten des Mikrofons öffnen?", alwaysConfirm: false)
+                }
+                // Scene activation may follow completion of the transition.
+                for _ in 0..<40 {
+                    if UIApplication.shared.applicationState == .active { return true }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                return UIApplication.shared.applicationState == .active
+            }
+            if controller.phase == .idle { throw DictationError(message: controller.status) }
+        case .recording:
+            await controller.finish()
+            if controller.text.isEmpty || !controller.copied {
+                throw DictationError(message: controller.status)
+            }
+        default: break
+        }
+    }
+}
 
 // Keep the original action available to existing personal shortcuts.
 struct ToggleDictation: AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Diktat starten oder stoppen"
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let status = await Dictation.shared.toggle()
-        return .result(dialog: "\(status)")
+    func perform() async throws -> some IntentResult {
+        try await runDictation()
+        return .result()
     }
 }
 
@@ -16,12 +53,13 @@ struct CorrectDictation: AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Diktat mit Korrektur"
     static let description = IntentDescription(
         "Startet ein Diktat mit Korrektur oder beendet die laufende Aufnahme.")
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let status = await Dictation.shared.toggle(.correct)
-        return .result(dialog: "\(status)")
+    func perform() async throws -> some IntentResult {
+        try await runDictation(.correct)
+        return .result()
     }
 }
 
@@ -29,12 +67,13 @@ struct SummarizeDictation: AudioRecordingIntent, LiveActivityIntent {
     static let title: LocalizedStringResource = "Diktat als Kurzfassung"
     static let description = IntentDescription(
         "Startet ein Diktat mit Zusammenfassung oder beendet die laufende Aufnahme.")
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor
-    func perform() async throws -> some IntentResult & ProvidesDialog {
-        let status = await Dictation.shared.toggle(.summary)
-        return .result(dialog: "\(status)")
+    func perform() async throws -> some IntentResult {
+        try await runDictation(.summary)
+        return .result()
     }
 }
 

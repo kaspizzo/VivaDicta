@@ -9,19 +9,22 @@ final class AudioRecorder {
     private var engine: AVAudioEngine?
     private var buffer = CaptureBuffer()
 
-    func start() throws {
+    func start(mix: Bool) throws {
+        var step = MicrophoneFailure.Step.session
         do {
-            try RecordingAudioSession.activate()
+            try RecordingAudioSession.activate(mix: mix)
+            step = .input
             let audio = AVAudioEngine()
             let capture = CaptureBuffer()
             try capture.connect(audio.inputNode)
             buffer = capture
             engine = audio
+            step = .engine
             audio.prepare()
             try audio.start()
         } catch {
             _ = stop()
-            throw error
+            throw MicrophoneFailure(step: step, code: (error as NSError).code)
         }
     }
 
@@ -96,6 +99,49 @@ final class CaptureBuffer: Sendable {
             state.status.count = state.samples.count
             state.status.level = rms
             state.status.activity.observe(level: rms, at: Double(state.samples.count) / 16_000)
+        }
+    }
+}
+
+struct MicrophoneFailure: Error {
+    enum Step: String {
+        case session = "Audiositzung"
+        case input = "Audioeingang"
+        case engine = "Aufnahmestart"
+    }
+    let step: Step
+    let code: Int
+
+    var message: String {
+        let detail = "(\(step.rawValue) \(code))"
+        switch code {
+        case AVAudioSession.ErrorCode.insufficientPriority.rawValue:
+            return "Mikrofon belegt. Beende gegebenenfalls den Anruf oder die andere Aufnahme. \(detail)"
+        case AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue,
+            AVAudioSession.ErrorCode.cannotStartRecording.rawValue:
+            return "iOS hat den Aufnahmestart blockiert. Starte das Diktat direkt in WhisperLocal. \(detail)"
+        default:
+            return "Aufnahme fehlgeschlagen. Prüfe den Mikrofoneingang und versuche es erneut. \(detail)"
+        }
+    }
+}
+
+@MainActor
+enum MicrophoneStart {
+    /// Hold the same take and Live Activity while iOS brings the intent to the foreground.
+    static func run(
+        background: Bool,
+        start: (Bool) throws -> Void,
+        bringForward: () async throws -> Bool
+    ) async throws {
+        try Task.checkCancellation()
+        do {
+            // A nonmixable session can fail in the background with cannotInterruptOthers.
+            try start(background)
+        } catch let failure as MicrophoneFailure {
+            guard background, try await bringForward() else { throw failure }
+            try Task.checkCancellation()
+            try start(false)
         }
     }
 }

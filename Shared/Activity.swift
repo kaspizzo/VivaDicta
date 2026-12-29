@@ -4,14 +4,14 @@ import Foundation
 
 struct RecordingAttributes: ActivityAttributes, Sendable {
     let token: String
-    let start: Date
     let mode: String
 
     enum Stage: String, Codable, Hashable, Sendable {
-        case recording, transcribing, correcting, summarizing, copied, ready, failed
+        case starting, recording, transcribing, correcting, summarizing, copied, ready, failed
 
         var title: String {
             switch self {
+            case .starting: "Mikrofon wird gestartet …"
             case .recording: "Ich höre zu …"
             case .transcribing: "Transkribiere …"
             case .correcting: "Korrigiere …"
@@ -26,8 +26,10 @@ struct RecordingAttributes: ActivityAttributes, Sendable {
     struct ContentState: Codable, Hashable, Sendable {
         let stage: Stage
         let preview: String
+        let start: Date
 
-        init(_ stage: Stage, preview: String = "") {
+        init(_ stage: Stage, preview: String = "", start: Date = .now) {
+            self.start = start
             self.stage = stage
             // Live Activities share a 4 KB budget. Bound bytes as well as visible characters.
             let tail = preview.suffix(58)

@@ -3,21 +3,21 @@
 #if !os(macOS)
     import AVFoundation
     import Foundation
-    import os
 
     enum RecordingAudioSession {
-        static func activate() throws {
+        static func activate(mix: Bool) throws {
             let session = AVAudioSession.sharedInstance()
-            // VivaDicta automatic routing, including supported AirPods.
             var options: AVAudioSession.CategoryOptions = [.allowBluetoothHFP]
-            options.insert(.bluetoothHighQualityRecording)
+            if mix { options.insert(.mixWithOthers) }
             do {
-                try session.setCategory(.playAndRecord, mode: .default, options: options)
-                try session.setActive(true)
+                try session.setCategory(
+                    .playAndRecord, mode: .default,
+                    options: options.union(.bluetoothHighQualityRecording))
             } catch {
-                try session.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothHFP])
-                try session.setActive(true)
+                // A route without high-quality Bluetooth support can still use HFP.
+                try session.setCategory(.playAndRecord, mode: .default, options: options)
             }
+            try session.setActive(true)
             try? session.setPreferredInput(nil)
         }
 

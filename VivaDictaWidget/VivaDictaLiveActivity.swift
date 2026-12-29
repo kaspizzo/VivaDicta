@@ -13,7 +13,7 @@ struct WhisperLocalActivity: Widget {
                 VStack(alignment: .leading) {
                     Text("WhisperLocal · " + context.attributes.mode).font(.caption).foregroundStyle(.secondary)
                     if context.state.stage == .recording {
-                        Text(context.attributes.start, style: .timer).monospacedDigit()
+                        Text(context.state.start, style: .timer).monospacedDigit()
                     } else {
                         Text(context.state.stage.title).font(.headline)
                     }
@@ -33,7 +33,7 @@ struct WhisperLocalActivity: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if context.state.stage == .recording {
-                        Text(context.attributes.start, style: .timer).monospacedDigit()
+                        Text(context.state.start, style: .timer).monospacedDigit()
                             .frame(width: 56).multilineTextAlignment(.trailing)
                     }
                 }
@@ -56,7 +56,7 @@ struct WhisperLocalActivity: Widget {
                 StageIcon(stage: context.state.stage)
             } compactTrailing: {
                 if context.state.stage == .recording {
-                    Text(context.attributes.start, style: .timer).monospacedDigit().frame(width: 46)
+                    Text(context.state.start, style: .timer).monospacedDigit().frame(width: 46)
                 } else {
                     Text(context.state.stage.shortLabel).font(.caption2)
                 }
@@ -71,7 +71,7 @@ extension RecordingAttributes.Stage {
     fileprivate var shortLabel: String {
         switch self {
         case .recording: "REC"
-        case .transcribing, .correcting, .summarizing: "…"
+        case .starting, .transcribing, .correcting, .summarizing: "…"
         case .copied: "Kopiert"
         case .ready: "Öffnen"
         case .failed: "Fehler"
@@ -84,7 +84,8 @@ private struct StageIcon: View {
     var body: some View {
         switch stage {
         case .recording: Image(systemName: "waveform").foregroundStyle(.orange)
-        case .transcribing, .correcting, .summarizing: Image(systemName: "ellipsis").foregroundStyle(.teal)
+        case .starting, .transcribing, .correcting, .summarizing:
+            Image(systemName: "ellipsis").foregroundStyle(.teal)
         case .copied: Image(systemName: "checkmark").foregroundStyle(.green)
         case .ready: Image(systemName: "doc.on.doc").foregroundStyle(.teal)
         case .failed: Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange)

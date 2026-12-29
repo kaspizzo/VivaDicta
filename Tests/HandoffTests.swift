@@ -1,10 +1,90 @@
 import AVFoundation
+import AppIntents
 import UIKit
 import XCTest
 
 @testable import WhisperLocal
 
 final class HandoffTests: XCTestCase {
+    func testBothGesturesAndLegacyActionSupportForegroundRecovery() {
+        for modes in [
+            CorrectDictation.supportedModes, SummarizeDictation.supportedModes,
+            ToggleDictation.supportedModes,
+        ] {
+            XCTAssertTrue(modes.contains(.background))
+            XCTAssertTrue(modes.contains(.foreground(.dynamic)))
+        }
+    }
+
+    @MainActor
+    func testBackgroundSuccessKeepsCurrentApp() async throws {
+        var attempts: [Bool] = []
+        try await MicrophoneStart.run(background: true, start: { attempts.append($0) }) {
+            XCTFail("Unexpected app switch")
+            return false
+        }
+        XCTAssertEqual(attempts, [true])
+    }
+
+    @MainActor
+    func testBackgroundRejectionRetriesOnceAfterActivation() async throws {
+        var events: [String] = []
+        try await MicrophoneStart.run(
+            background: true,
+            start: { mix in
+                events.append(mix ? "background" : "foreground")
+                if mix { throw MicrophoneFailure(step: .session, code: 561_145_187) }
+            }
+        ) {
+            events.append("activate")
+            return true
+        }
+        XCTAssertEqual(events, ["background", "activate", "foreground"])
+    }
+
+    @MainActor
+    func testUnavailableTransitionAndForegroundFailuresNeverLoop() async throws {
+        for (background, permitted) in [(true, false), (true, true), (false, true)] {
+            var attempts = 0
+            var transitions = 0
+            do {
+                try await MicrophoneStart.run(
+                    background: background,
+                    start: { _ in
+                        attempts += 1
+                        throw MicrophoneFailure(step: .engine, code: 1000 + attempts)
+                    }
+                ) {
+                    transitions += 1
+                    return permitted
+                }
+                XCTFail("Expected failure")
+            } catch let failure as MicrophoneFailure {
+                XCTAssertEqual(attempts, background && permitted ? 2 : 1)
+                XCTAssertEqual(transitions, background ? 1 : 0)
+                XCTAssertEqual(failure.code, 1000 + attempts)
+                XCTAssertTrue(failure.message.contains("Aufnahmestart"))
+            }
+        }
+    }
+
+    @MainActor
+    func testCancelledTransitionDoesNotStartMicrophone() async throws {
+        var attempts = 0
+        do {
+            try await MicrophoneStart.run(
+                background: true,
+                start: { _ in
+                    attempts += 1
+                    throw MicrophoneFailure(step: .input, code: 0)
+                }
+            ) { throw CancellationError() }
+            XCTFail("Expected cancellation")
+        } catch is CancellationError {
+            XCTAssertEqual(attempts, 1)
+        }
+    }
+
     func testActivityPreviewIsBoundedAndRemovedWhenRecordingEnds() throws {
         typealias State = RecordingAttributes.ContentState
         let text = String(repeating: "Wort ", count: 100) + "Ende"

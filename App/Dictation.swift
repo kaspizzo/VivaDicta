@@ -35,6 +35,7 @@ final class Dictation {
     private let engine = WhisperEngine(modelStore: ModelStore())
     private let group = AppGroupCoordinator()
     private var activityID: String?
+    private var recordingStart = Date.now
     private(set) var recordingMode: Mode = .correct
     private(set) var copied = false
     private var clock: Task<Void, Never>?
@@ -103,16 +104,11 @@ final class Dictation {
         }
     }
 
-    func toggle(_ requested: Mode? = nil) async -> String {
-        switch phase {
-        case .idle: await start(shortcut: true, requested: requested)
-        case .recording: await finish()
-        default: break
-        }
-        return status
-    }
-
-    func start(shortcut: Bool = false, requested: Mode? = nil) async {
+    func start(
+        requested: Mode? = nil,
+        bringForward: (@MainActor () async throws -> Bool)? = nil
+    ) async {
+        let shortcut = bringForward != nil
         guard phase == .idle else { return }
         guard installed else {
             status = "Bitte zuerst das Modell in WhisperLocal laden."
@@ -127,7 +123,9 @@ final class Dictation {
             guard ready, phase == .idle else { return }
         }
         phase = .starting
-        let permitted = await AVAudioApplication.requestRecordPermission()
+        let permitted =
+            AVAudioApplication.shared.recordPermission == .granted
+            ? true : await AVAudioApplication.requestRecordPermission()
         guard permitted else {
             phase = .idle
             status = "Erlaube WhisperLocal den Mikrofonzugriff in den Einstellungen."
@@ -138,12 +136,13 @@ final class Dictation {
         id = UUID()
         clear()
         seconds = 0
+        status = "Mikrofon wird gestartet …"
         do {
             if ActivityAuthorizationInfo().areActivitiesEnabled {
-                let state = RecordingAttributes.ContentState(.recording)
+                let state = RecordingAttributes.ContentState(.starting)
                 activityID = try? Activity.request(
                     attributes: RecordingAttributes(
-                        token: id.uuidString, start: .now, mode: recordingMode.rawValue),
+                        token: id.uuidString, mode: recordingMode.rawValue),
                     content: ActivityContent(state: state, staleDate: .now.addingTimeInterval(300)),
                     pushType: nil
                 ).id
@@ -153,12 +152,17 @@ final class Dictation {
                 status = "Aktiviere Live-Aktivitäten oder starte in der App."
                 return
             }
-            try recorder.start()
+            try await MicrophoneStart.run(
+                background: shortcut && UIApplication.shared.applicationState != .active,
+                start: { try recorder.start(mix: $0) },
+                bringForward: { try await bringForward?() ?? false })
+            recordingStart = .now
             began = .now
             phase = .recording
             status = "Ich höre zu …"
             publish(.recording)
             monitor()
+            await updateActivity(.recording)
             // On a cold shortcut launch start capturing before Core ML loads the cached model.
             // WhisperEngine coalesces this request with any concurrent preview or final decode.
             if !ready {
@@ -171,9 +175,12 @@ final class Dictation {
                     }
                 }
             }
+        } catch let failure as MicrophoneFailure {
+            await endActivity()
+            fail(failure.message)
         } catch {
             await endActivity()
-            fail("Mikrofon nicht verfügbar. Starte die Aufnahme in WhisperLocal erneut.")
+            fail("Aufnahmestart abgebrochen. Du kannst direkt in WhisperLocal diktieren.")
         }
     }
 
@@ -341,7 +348,7 @@ final class Dictation {
 
     private func updateActivity(_ stage: RecordingAttributes.Stage, preview: String = "") async {
         guard let activityID else { return }
-        await Self.send(activityID, state: .init(stage, preview: preview), final: false)
+        await Self.send(activityID, state: .init(stage, preview: preview, start: recordingStart), final: false)
     }
 
     private func endActivity(_ stage: RecordingAttributes.Stage? = nil) async {

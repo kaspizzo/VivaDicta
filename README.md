@@ -14,7 +14,7 @@ Dieses Projekt ist ein eigenständiger, stark reduzierter Fork von [VivaDicta](h
 
 ## Diktieren
 
-- Öffne ein Textfeld. Tippe hinten zweimal für Korrektur oder dreimal für eine Kurzfassung. Sprich, sobald der Timer läuft. Die Geste legt den Modus für diese Aufnahme fest. Für Aufnahmen in der App kannst du auch **Wörtlich** auswählen.
+- Öffne ein Textfeld. Tippe hinten zweimal für Korrektur oder dreimal für eine Kurzfassung. Wenn iOS den Hintergrundstart blockiert, versucht der Kurzbefehl, WhisperLocal zu öffnen und das Mikrofon dort einmal neu zu starten. Bestätige gegebenenfalls den Wechsel. Sprich, sobald der Timer läuft. Du kannst dann wieder zur Ziel-App wechseln. Die Geste legt den Modus für diese Aufnahme fest. Für Aufnahmen in der App kannst du auch **Wörtlich** auswählen.
 - Halte die Dynamic Island gedrückt, um die jüngsten Wörter zu sehen. Tippe auf **Stopp** oder **Verwerfen**. Du kannst auch erneut die Geste verwenden. Nach 20 Sekunden ohne Sprache, sechs Sekunden Sprechpause oder fünf Minuten Gesamtdauer endet die Aufnahme automatisch.
 - Whisper verarbeitet zum Schluss das ganze Diktat. Erst dann erfolgt die optionale Textbearbeitung. Wenn Apple Intelligence fehlt, zu lange braucht oder die Anredeprüfung anschlägt, bleibt das Original erhalten. Mit **Original** lässt sich eine Bearbeitung zurücknehmen.
 - Sobald **Kopiert** erscheint, tippe im Textfeld auf **Einsetzen**. Wenn iOS den Hintergrundstart oder die Zwischenablage einschränkt, starte das Diktat in WhisperLocal bzw. tippe dort auf **Kopieren**.
