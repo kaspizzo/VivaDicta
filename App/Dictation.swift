@@ -72,11 +72,21 @@ final class Dictation {
             progress = nil
         }
         status = "Whisper wird vorbereitet …"
-        await engine.setProgressHandlers(onDownloadProgress: { fraction in
-            Task { @MainActor in
-                if Dictation.shared.phase == .loading { Dictation.shared.progress = fraction }
-            }
-        })
+        await engine.setProgressHandlers(
+            onDownloadProgress: { [weak self] fraction in
+                Task { @MainActor in
+                    guard let self, self.phase == .loading else { return }
+                    self.status = "Whisper wird heruntergeladen …"
+                    self.progress = fraction
+                }
+            },
+            onLoadStarted: { [weak self] in
+                Task { @MainActor in
+                    guard let self, self.phase == .loading else { return }
+                    self.status = "Whisper wird vorbereitet …"
+                    self.progress = nil
+                }
+            })
         do {
             try await engine.ensureLoaded()
             ready = true

@@ -8,8 +8,8 @@ Dieses Projekt ist ein eigenständiger, stark reduzierter Fork von [VivaDicta](h
 
 1. Öffne [WhisperLocal.xcodeproj](WhisperLocal.xcodeproj) in Xcode mit dem iOS-26-SDK oder neuer. Wähle das Schema **WhisperLocal**. Für ein Gerät brauchst du iOS 26 oder neuer und ein Entwicklungsteam mit App-Groups-Unterstützung.
 2. Wähle unter **Signing & Capabilities** dasselbe Team für WhisperLocal, WhisperKeyboard und WhisperActivity. Registriere für App und Tastatur die gemeinsame Gruppe `group.io.github.kaspizzo.WhisperLocalIOS`. Für eigene Kennungen ändere die Projekteinstellung `BASE_ID`. Die Gruppe ist `group.$(BASE_ID)`.
-3. Installiere die App über Xcode. Tippe auf **Modell laden**. WhisperKit lädt einmalig das mehrsprachige Modell `large-v3-v20240930_626MB` und den Tokenizer von Hugging Face. Starte das erste Diktat in der App, um das Mikrofon freizugeben.
-4. Öffne auf dem iPhone **Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen** und wähle WhisperLocal. Die Erweiterung fordert keinen Vollzugriff an.
+3. Installiere die App über Xcode. Tippe auf **Modell laden**. WhisperKit lädt einmalig das mehrsprachige Modell `large-v3-v20240930_626MB` und den Tokenizer von Hugging Face. Die erste Vorbereitung kann einige Minuten dauern. Lass die App geöffnet, bis „Bereit“ erscheint. Starte das erste Diktat in der App, um das Mikrofon freizugeben.
+4. Tippe unter **In anderen Apps diktieren** auf **Einstellungen öffnen**. Aktiviere WhisperLocal unter **Tastaturen**. Über das Fragezeichen kannst du die Einstellungen später erneut öffnen. Falls der Eintrag fehlt, wähle **Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen › WhisperLocal**. Die Erweiterung fordert keinen Vollzugriff an.
 5. Lege optional **Diktat starten oder stoppen** in Kurzbefehle auf die Aktionstaste oder ins Kontrollzentrum. Für den Start per Kurzbefehl benötigt die App Live-Aktivitäten und ein entsperrtes Gerät.
 
 ## Diktieren

@@ -1,5 +1,6 @@
 import AVFoundation
 import SwiftUI
+import UIKit
 
 @main
 struct WhisperLocalApp: App {
@@ -24,6 +25,7 @@ struct WhisperLocalApp: App {
 
 struct DictationView: View {
     @State private var model = Dictation.shared
+    @AppStorage("keyboardPromptDismissed") private var keyboardPromptDismissed = false
     @State private var showHelp = false
     @State private var copied = false
     @Environment(\.scenePhase) private var scene
@@ -54,7 +56,23 @@ struct DictationView: View {
                 if !model.sharedResult {
                     Text("Tastatur nicht verbunden. Du kannst den Text hier kopieren.").font(.footnote)
                 }
-                if !model.text.isEmpty {
+                if model.phase == .loading {
+                    Spacer()
+                    VStack(spacing: 16) {
+                        if let progress = model.progress {
+                            ProgressView(value: progress)
+                        } else {
+                            ProgressView().controlSize(.large)
+                        }
+                        Text("Die erste Vorbereitung kann einige Minuten dauern.")
+                            .font(.headline)
+                        Text("Lass WhisperLocal geöffnet, bis „Bereit“ erscheint.")
+                            .foregroundStyle(.secondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                } else if !model.text.isEmpty {
                     ScrollView {
                         Text(scene == .active ? model.text : "•••")
                             .font(.title3).textSelection(.enabled)
@@ -84,22 +102,38 @@ struct DictationView: View {
                     }
                 } else {
                     Spacer()
-                    Image(systemName: "waveform")
-                        .resizable().scaledToFit().frame(height: 76)
-                        .foregroundStyle(.teal)
-                        .symbolEffect(.variableColor, isActive: model.phase == .recording)
-                        .accessibilityHidden(true)
-                    Text(
-                        model.installed
-                            ? "Dein Diktat bleibt auf diesem iPhone."
-                            : "Lade einmalig das Whisper-Modell (ca. 626 MB). Danach kannst du offline diktieren."
-                    )
-                    .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    if model.phase == .idle && model.installed && !keyboardPromptDismissed {
+                        VStack(spacing: 14) {
+                            Image(systemName: "keyboard").font(.largeTitle).foregroundStyle(.teal)
+                                .accessibilityHidden(true)
+                            Text("In anderen Apps diktieren").font(.headline)
+                            Text(
+                                "Aktiviere in den Einstellungen unter „Tastaturen“ die WhisperLocal-Tastatur. Vollzugriff ist nicht nötig."
+                            )
+                            .foregroundStyle(.secondary)
+                            KeyboardSettingsButton { keyboardPromptDismissed = true }
+                                .buttonStyle(.bordered)
+                            Button("Überspringen") { keyboardPromptDismissed = true }.font(.subheadline)
+                        }
+                        .multilineTextAlignment(.center)
+                    } else {
+                        Image(systemName: "waveform")
+                            .resizable().scaledToFit().frame(height: 76)
+                            .foregroundStyle(.teal)
+                            .symbolEffect(.variableColor, isActive: model.phase == .recording)
+                            .accessibilityHidden(true)
+                        Text(
+                            model.installed
+                                ? "Dein Diktat bleibt auf diesem iPhone."
+                                : "Lade einmalig das Whisper-Modell (ca. 626 MB). Danach kannst du offline diktieren."
+                        )
+                        .multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    }
                     Spacer()
                 }
                 switch model.phase {
                 case .loading:
-                    if let progress = model.progress { ProgressView(value: progress) } else { ProgressView() }
+                    EmptyView()
                 case .starting, .decoding:
                     ProgressView()
                 case .idle:
@@ -139,16 +173,44 @@ struct DictationView: View {
     }
 }
 
+private struct KeyboardSettingsButton: View {
+    @Environment(\.openURL) private var openURL
+    @State private var showFallback = false
+    var onOpen: () -> Void = {}
+
+    var body: some View {
+        Button("Einstellungen öffnen", systemImage: "gearshape") {
+            guard let url = URL(string: UIApplication.openSettingsURLString) else {
+                showFallback = true
+                return
+            }
+            openURL(url) { accepted in
+                if accepted { onOpen() } else { showFallback = true }
+            }
+        }
+        .alert("Tastatur manuell hinzufügen", isPresented: $showFallback) {
+            Button("OK") {}
+        } message: {
+            Text(
+                "Öffne Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen und wähle WhisperLocal."
+            )
+        }
+    }
+}
+
 struct SetupView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             List {
                 Section("1 · Einrichten") {
-                    Text("Lade das Modell und starte ein Diktat, um das Mikrofon freizugeben.")
                     Text(
-                        "Öffne Einstellungen › Allgemein › Tastatur › Tastaturen und füge WhisperLocal hinzu. Vollzugriff ist nicht erforderlich."
+                        "Lade das Modell. Die erste Vorbereitung kann einige Minuten dauern. Starte danach ein Diktat, um das Mikrofon freizugeben."
                     )
+                    Text(
+                        "Aktiviere WhisperLocal unter „Tastaturen“. Falls der Eintrag fehlt, öffne Einstellungen › Allgemein › Tastatur › Tastaturen › Tastatur hinzufügen. Vollzugriff ist nicht erforderlich."
+                    )
+                    KeyboardSettingsButton()
                 }
                 Section("2 · Diktieren") {
                     Text(
